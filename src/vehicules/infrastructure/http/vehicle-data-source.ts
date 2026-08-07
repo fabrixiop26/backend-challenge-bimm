@@ -1,0 +1,73 @@
+import { HttpService } from '@nestjs/axios';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AxiosError } from 'axios';
+import { XMLParser } from 'fast-xml-parser';
+import { catchError, firstValueFrom } from 'rxjs';
+import {
+  IVehicleDataSource,
+  RawMake,
+  RawVehicleType,
+} from 'vehicules/domain/ports/vehicle-data-source.port';
+
+interface XMLResponse<T> {
+  Response: {
+    Count: number;
+    Message: string;
+    Results: T;
+  };
+}
+
+type AllMakesXMLResponse = XMLResponse<{
+  AllVehicleMakes: Array<RawMake>;
+}>;
+
+type VehicleTypesForMakeXMLResponse = XMLResponse<{
+  VehicleTypesForMakeIds: Array<RawVehicleType>;
+}>;
+
+@Injectable()
+export class VehicleDataSource implements IVehicleDataSource, OnModuleInit {
+  private readonly logger = new Logger(VehicleDataSource.name);
+  private readonly parser = new XMLParser();
+  constructor(
+    private readonly httpService: HttpService,
+    private readonly config: ConfigService,
+  ) {}
+  onModuleInit() {}
+
+  async fetchAllMakes(): Promise<RawMake[]> {
+    const baseUrl = this.config.getOrThrow<string>('app.ingestionApiUrl');
+    const response = await firstValueFrom(
+      this.httpService
+        .get<string>(`${baseUrl}/vehicles/getallmakes?format=XML`)
+        .pipe(
+          catchError((error: AxiosError) => {
+            this.logger.error(error.response?.data);
+            throw new Error('An error ocurred while trying to fetch');
+          }),
+        ),
+    );
+    const data = this.parser.parse(response.data) as AllMakesXMLResponse;
+    return data.Response.Results.AllVehicleMakes;
+  }
+  async fetchVehicleTypesForMake(makeId: string): Promise<RawVehicleType[]> {
+    const baseUrl = this.config.getOrThrow<string>('app.ingestionApiUrl');
+    const response = await firstValueFrom(
+      this.httpService
+        .get<string>(
+          `${baseUrl}/vehicles/GetVehicleTypesForMakeId/${makeId}?format=xml`,
+        )
+        .pipe(
+          catchError((error: AxiosError) => {
+            this.logger.error(error.response?.data);
+            throw new Error('An error ocurred while trying to fetch');
+          }),
+        ),
+    );
+    const data = this.parser.parse(
+      response.data,
+    ) as VehicleTypesForMakeXMLResponse;
+    return data.Response.Results.VehicleTypesForMakeIds;
+  }
+}
