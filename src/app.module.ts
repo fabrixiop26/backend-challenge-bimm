@@ -36,6 +36,7 @@ import { LoggingPlugin } from './shared/graphql-logger.plugin';
           connection: {
             host: configService.getOrThrow<string>('ingestion.redisHost'),
             port: configService.getOrThrow<number>('ingestion.redisPort'),
+            enableOfflineQueue: false,
           },
         };
       },

@@ -18,7 +18,7 @@ import { MakeResolver } from './infrastructure/gql/make.resolver';
 
 @Module({
   imports: [
-    HttpModule,
+    HttpModule.register({ timeout: 5_000 }),
     TypeOrmModule.forFeature([MakeEntity, VehicleTypeEntity]),
     BullModule.registerQueue({ name: VEHICLES_QUEUE_NAME }),
   ],

@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { Job } from 'bullmq';
+import { Logger } from '@nestjs/common';
 import { MakeFactory, RawVehicleTypeFactory } from '@/test/helpers/factories';
 import { Make } from '@/vehicules/domain/entities/make';
 import { VEHICLE_TYPE_REPOSITORY } from '@/vehicules/domain/ports/vehicle-type-repository.port';
@@ -10,6 +11,11 @@ describe('IngestVehicleDataProcessor', () => {
   let processor: IngestVehicleDataProcessor;
   let dataSource: { fetchVehicleTypesForMake: jest.Mock };
   let repository: { saveAll: jest.Mock };
+
+  beforeAll(() => {
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+  });
 
   beforeEach(async () => {
     dataSource = { fetchVehicleTypesForMake: jest.fn() };

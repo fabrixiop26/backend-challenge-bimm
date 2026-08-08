@@ -9,7 +9,7 @@ scalar DateTime
 
 type Make {
   createdAt: DateTime!
-  makeId: ID!
+  makeId: Int!
   makeName: String!
   updatedAt: DateTime!
   vehicleTypes: [VehicleType!]!
@@ -23,6 +23,6 @@ type Query {
 type VehicleType {
   make: Make
   makeId: Int!
-  typeId: ID!
+  typeId: Int!
   typeName: String!
 }

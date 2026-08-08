@@ -19,7 +19,7 @@ export class LoggingPlugin implements ApolloServerPlugin {
     return {
       // Fires if errors occurred during execution
       didEncounterErrors: async (ctx) => {
-        ctx.errors.forEach((e) => this.logger.error(e.message));
+        ctx.errors.forEach((e) => this.logger.error(e));
       },
 
       // Fires right before sending the response back to the client

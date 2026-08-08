@@ -1,7 +1,9 @@
 import { getQueueToken } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { RawMakeFactory } from '@/test/helpers/factories';
 import { VEHICLES_QUEUE_NAME } from '@/vehicules/constants/queues';
+import { PersistenceError } from '@/vehicules/domain/errors';
 import { XMLMake } from '@/vehicules/infrastructure/transform/xml';
 import { MAKE_REPOSITORY } from '@/vehicules/domain/ports/make-repository.port';
 import { VEHICLE_DATA_SOURCE } from '@/vehicules/domain/ports/vehicle-data-source.port';
@@ -16,6 +18,11 @@ describe('IngestVehicleDataService', () => {
   };
   let repository: { saveAll: jest.Mock };
   let queue: { addBulk: jest.Mock; add: jest.Mock };
+
+  beforeAll(() => {
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+  });
 
   beforeEach(async () => {
     dataSource = {
@@ -64,5 +71,21 @@ describe('IngestVehicleDataService', () => {
 
     expect(repository.saveAll).not.toHaveBeenCalled();
     expect(queue.addBulk).not.toHaveBeenCalled();
+  });
+
+  it('wraps unexpected persistence failures in a PersistenceError', async () => {
+    dataSource.fetchAllMakes.mockResolvedValue([RawMakeFactory.build()]);
+    repository.saveAll.mockRejectedValue(new Error('db down'));
+
+    await expect(service.start()).rejects.toBeInstanceOf(PersistenceError);
+
+    expect(queue.addBulk).not.toHaveBeenCalled();
+  });
+
+  it('does not enqueue anything when enqueuing jobs fails', async () => {
+    dataSource.fetchAllMakes.mockResolvedValue([RawMakeFactory.build()]);
+    queue.addBulk.mockRejectedValue(new Error('redis down'));
+
+    await expect(service.start()).rejects.toThrow('redis down');
   });
 });

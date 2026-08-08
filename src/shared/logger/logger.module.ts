@@ -2,7 +2,8 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { WinstonModule } from 'nest-winston';
 import { format, transports } from 'winston';
-import { utilities } from 'nest-winston';
+import os from 'node:os';
+import packageJson from '@/../package.json';
 
 @Global()
 @Module({
@@ -11,23 +12,21 @@ import { utilities } from 'nest-winston';
       imports: [ConfigModule],
       useFactory: (config: ConfigService) => {
         const logLevel = config.getOrThrow<string>('app.logLevel');
-        const isProd = config.getOrThrow<string>('app.env') === 'production';
-        const appName = config.getOrThrow<string>('app.name');
         return {
+          defaultMeta: {
+            pid: process.pid,
+            hostname: os.hostname(),
+            version: packageJson.version,
+            app: packageJson.name,
+          },
           level: logLevel,
-          transports: [
-            new transports.Console({
-              format: isProd
-                ? format.combine(format.timestamp(), format.json())
-                : format.combine(
-                    format.timestamp(),
-                    utilities.format.nestLike(appName, {
-                      colors: true,
-                      prettyPrint: true,
-                    }),
-                  ),
-            }),
-          ],
+          format: format.combine(
+            format.errors({ stack: true }),
+            format.timestamp(),
+            format.json(),
+            format.metadata(),
+          ),
+          transports: [new transports.Console()],
         };
       },
       inject: [ConfigService],

@@ -8,7 +8,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import {
   IMakeRepository,
-  MAKE_REPOSITORY
+  MAKE_REPOSITORY,
 } from '@/vehicules/domain/ports/make-repository.port';
 import {
   IVehicleTypeRepository,
