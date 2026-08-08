@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+.git
+.gitignore
+.devenv*
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.log
+.devenv
+.direnv

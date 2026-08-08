@@ -1,98 +1,488 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# BIMM Backend Challenge
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend service for the BIMM FullStack Developer Challenge. Pulls vehicle data from the [NHTSA](https://vpic.nhtsa.dot.gov/api/) public API as XML, transforms it into JSON, persists it to SQLite, and exposes it through a single GraphQL endpoint.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Table of Contents
 
-## Description
+- [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
+- [Prerequisites](#prerequisites)
+- [Getting Started](#getting-started)
+  - [1. Install dependencies](#1-install-dependencies)
+  - [2. Configure environment](#2-configure-environment)
+  - [3. Run Redis](#3-run-redis)
+  - [4. Run migrations](#4-run-migrations)
+  - [5. Start the app](#5-start-the-app)
+- [Environment Variables](#environment-variables)
+- [Running with Docker](#running-with-docker)
+- [Optional: Nix / devenv](#optional-nix--devenv)
+- [Data Model](#data-model)
+- [GraphQL API](#graphql-api)
+  - [Schema](#schema)
+  - [Playground](#playground)
+  - [Example Queries](#example-queries)
+  - [Dataloader & N+1 Problem](#dataloader--n1-problem)
+- [HTTP API](#http-api)
+- [Ingestion Pipeline](#ingestion-pipeline)
+- [Error Handling](#error-handling)
+- [Logging](#logging)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [Project Structure](#project-structure)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+---
 
-## Project setup
+## Architecture
 
-```bash
-$ pnpm install
+```mermaid
+flowchart LR
+  NHTSA[NHTSA vPIC XML API] -->|getAllMakes| FETCH[VehicleDataSource\nfetchAllMakes]
+  FETCH -->|XML| XML2JSON[XML → JSON transform\nclass-transformer]
+  XML2JSON --> DB[(SQLite\nTypeORM)]
+  DB --> ENQ{enqueue job\nper make}
+  ENQ --> Q[(BullMQ queue\nRedis)]
+  Q --> WORKER[Worker: fetch vehicle types\nrate-limited, retries + backoff]
+  WORKER --> XML2JSON2[XML → JSON transform]
+  XML2JSON2 --> DB
+  DB --> GQL[GraphQL endpoint\n/graphql]
+  GQL --> CLIENT[Client / Playground]
 ```
 
-## Compile and run the project
+The service is split into **domain** (ports, entities, errors), **application** (services, job processors), and **infrastructure** (HTTP, persistence, GraphQL, transform) layers.
+
+## Tech Stack
+
+| Layer            | Choice                                      |
+| ---------------- | ------------------------------------------- |
+| Framework        | NestJS 11                                   |
+| Language         | TypeScript                                  |
+| Package manager  | pnpm                                        |
+| GraphQL          | Apollo Server + @nestjs/graphql             |
+| ORM / datastore  | TypeORM + SQLite                            |
+| Queue            | BullMQ (Redis)                              |
+| HTTP             | Axios (@nestjs/axios)                       |
+| Logging          | Winston (nest-winston), JSON structured     |
+| Validation       | class-validator / class-transformer         |
+| Tests            | Jest + supertest                            |
+
+## Prerequisites
+
+- **Node.js ≥ 24**
+- **pnpm ≥ 9**
+- **Redis** running locally (defaults to `localhost:6379`)
+
+Alternatively, skip manual setup and use the [Nix / devenv](#optional-nix--devenv) or [Docker](#running-with-docker) paths.
+
+## Getting Started
+
+### 1. Install dependencies
 
 ```bash
-# development
-$ pnpm run start
+pnpm install
+```
+
+> The repo uses a `pnpm-workspace.yaml` with `allowBuilds` entries so native deps (`sqlite3`, etc.) build correctly on install.
+
+### 2. Configure environment
+
+The app loads `.env.${NODE_ENV}` at startup. Start from the example:
+
+```bash
+cp .env.example .env.development
+cp .env.example .env.production
+```
+
+Fill in the values (see the [Environment Variables](#environment-variables) table). A minimal development file:
+
+```bash
+# .env.development
+APP_PORT=3000
+DATABASE_PATH="db/app.sqlite"
+LOG_LEVEL="debug"
+APP_NAME="api"
+INGESTION_API_URL="https://vpic.nhtsa.dot.gov/api"
+REDIS_HOST="localhost"
+REDIS_PORT=6379
+# Limit records for local testing; 0 = process all makes
+RECORDS_TO_PROCESS=10
+```
+
+`NODE_ENV` selects the file, e.g. `pnpm start:dev` uses `.env.development`.
+
+### 3. Run Redis
+
+BullMQ needs Redis. Start it any way you like:
+
+```bash
+# Docker
+docker run --rm -p 6379:6379 redis:7-alpine
+
+# or via docker compose (see below)
+docker compose up redis
+
+# or with devenv (see the devenv section)
+```
+
+### 4. Run migrations
+
+The datastore uses explicit migrations (`synchronize: false`):
+
+```bash
+pnpm migrations:run
+```
+
+> Uses `db/datasource.ts` and the `DATABASE_PATH` env var. Creates `makes`, `vehicle_types`, and the `migrations_history` table.
+
+### 5. Start the app
+
+```bash
+# development (watch mode, GraphQL playground enabled)
+pnpm start:dev
+
+# build + production
+pnpm build
+pnpm start:prod
+```
+
+Then:
+
+- GraphQL playground → <http://localhost:3000/graphql>
+- Health check → <http://localhost:3000/>
+- Trigger ingestion → `POST /internal/vehicles/ingestion`
+
+### Build
+
+```bash
+pnpm build        # compiles to dist/src/main.js
+pnpm start:prod   # node dist/src/main
+```
+
+## Environment Variables
+
+| Variable             | Required | Default        | Description                                          |
+| -------------------- | -------- | -------------- | ---------------------------------------------------- |
+| `APP_NAME`           | no       | —              | Name of the app (used in logs)                       |
+| `APP_PORT`           | yes      | —              | Port the HTTP server listens on                      |
+| `DATABASE_PATH`      | yes      | `./db/app.sqlite` | Path to the SQLite file                          |
+| `LOG_LEVEL`          | yes      | —              | `error` \| `warn` \| `info` \| `debug` \| `verbose`  |
+| `INGESTION_API_URL`  | yes      | —              | Base URL of the NHTSA vPIC API                       |
+| `REDIS_HOST`         | yes      | `localhost`    | Redis host for the BullMQ queue                      |
+| `REDIS_PORT`         | yes      | `6379`         | Redis port                                           |
+| `RECORDS_TO_PROCESS` | no       | `0`            | Max makes to ingest in one run; `0` = all            |
+| `NODE_ENV`           | no       | `development`  | Selects `.env.${NODE_ENV}`; enables playground/debug in development |
+
+> Configuration is validated at startup via `src/config/env.validation.ts`. A missing/invalid required variable aborts the process with a descriptive error.
+
+## Running with Docker
+
+A multi-stage `Dockerfile` and a `docker-compose.yml` are included. Compose runs Redis + the app together with minimal setup:
+
+```bash
+docker compose up --build
+```
+
+The app will be available at <http://localhost:3000>. To trigger data ingestion once it is up:
+
+```bash
+curl -X POST http://localhost:3000/internal/vehicles/ingestion
+```
+
+Build the image manually:
+
+```bash
+docker build -t bimm-backend .
+docker run --rm -p 3000:3000 \
+  -e APP_PORT=3000 \
+  -e DATABASE_PATH=/data/app.sqlite \
+  -e LOG_LEVEL=info \
+  -e INGESTION_API_URL=https://vpic.nhtsa.dot.gov/api \
+  -e REDIS_HOST=host.docker.internal \
+  -e REDIS_PORT=6379 \
+  bimm-backend
+```
+
+The image runs migrations on startup before launching the server.
+
+## Optional: Nix / devenv
+
+The repo ships a [devenv](https://devenv.sh) setup that provisions **Node 24**, **pnpm**, and a managed **Redis** service — no manual installs required.
+
+To start the Redis service run this in a terminal at the root of the app (it might take a while to install everything needed)
+```bash
+devenv up
+```
+
+Then you enter in the devenv shell, run
+```bash
+devenv shell
+```
+
+It might take a while for everything to be ready but once inside the devenv shell, follow the standard flow:
+
+```bash
+pnpm install
+cp .env.example .env.development   # and fill values
+pnpm migrations:run
+pnpm start:dev
+```
+
+## Data Model
+
+Two tables, a one-to-many relationship:
+
+### `makes`
+
+| Column       | Type      | Constraints        | Notes                             |
+| ------------ | --------- | ------------------ | --------------------------------- |
+| `id`         | INTEGER   | PRIMARY KEY        | NHTSA `Make_ID`                   |
+| `name`       | VARCHAR   | NOT NULL           | NHTSA `Make_Name`                 |
+| `created_at` | DATETIME  | NOT NULL, DEFAULT  | Set by TypeORM                    |
+| `updated_at` | DATETIME  | NOT NULL, DEFAULT  | Set by TypeORM                    |
+
+### `vehicle_types`
+
+| Column    | Type      | Constraints                                  | Notes                     |
+| --------- | --------- | -------------------------------------------- | ------------------------- |
+| `id`      | INTEGER   | PRIMARY KEY                                  | NHTSA `VehicleTypeId`     |
+| `name`    | VARCHAR   | NOT NULL                                     | NHTSA `VehicleTypeName`   |
+| `make_id` | INTEGER   | NOT NULL, FK → `makes(id)` ON DELETE CASCADE | Parent make               |
+
+Index: `(id, make_id)` on `vehicle_types` for fast lookups by parent.
+
+Deleting a `makes` row cascades to its `vehicle_types`. Entities live in `src/vehicules/infrastructure/persistence/typeorm/`.
+
+## GraphQL API
+
+Single endpoint: **`/graphql`** (Apollo). The schema is auto-generated (`src/schema.gql`) by `@nestjs/graphql` from the resolvers and object types.
+
+### Schema (Last revision)
+
+```graphql
+type VehicleType {
+  typeId: Int!
+  typeName: String!
+  makeId: Int!
+  make: Make
+}
+
+type Make {
+  makeId: Int!
+  makeName: String!
+  vehicleTypes: [VehicleType!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type Query {
+  makes(limit: Int = 25, offset: Int = 0): [Make!]!
+  make(id: Int!): Make
+}
+```
+
+Pagination arguments are clamped to `1 ≤ limit ≤ 100`, `offset ≥ 0`.
+
+### Playground
+
+In development mode, the interactive **GraphQL Playground (GraphiQL)** is enabled at:
+
+```
+http://localhost:3000/graphql
+```
+
+Open it in your browser, paste any example below, and hit the play button. Introspection is disabled outside development.
+
+### Example Queries
+
+**1. List makes (paginated):**
+
+```graphql
+query ListMakes {
+  makes(limit: 10, offset: 0) {
+    makeId
+    makeName
+  }
+}
+```
+
+**2. Single make by id:**
+
+```graphql
+query GetMake {
+  make(id: 440) {
+    makeId
+    makeName
+    createdAt
+    updatedAt
+  }
+}
+```
+
+**3. Make with its vehicle types (dataloader-batched):**
+
+```graphql
+query MakeWithTypes {
+  make(id: 440) {
+    makeId
+    makeName
+    vehicleTypes {
+      typeId
+      typeName
+    }
+  }
+}
+```
+
+**4. List makes + nested vehicle types (the N+1 case — handled by the dataloader):**
+
+```graphql
+query MakesWithTypes {
+  makes(limit: 25) {
+    makeId
+    makeName
+    vehicleTypes {
+      typeId
+      typeName
+    }
+  }
+}
+```
+
+### Dataloader & N+1 Problem
+
+GraphQL resolvers can easily cause an **N+1 query problem**. With a naive resolver, fetching `makes` then resolving `vehicleTypes` for each one triggers one DB query per make — if the list returns 25 makes, that's **1 + 25** queries.
+
+Example of the naive anti-pattern:
+
+```
+makes (1 query) → for each make: vehicleTypes (N queries) = N + 1 total
+```
+
+This repo avoids it with a **DataLoader** (`@strv/nestjs-dataloader`): `src/vehicules/infrastructure/gql/make-vehicle-type.loader.ts`.
+
+How it works:
+
+1. The `vehicleTypes` field resolver in `MakeResolver` does **not** query the DB directly. It calls `loader.load(make.makeId)` and returns the deferred result.
+2. The DataLoader **batches** all `load()` calls made in the same tick of the request, collects the requested `makeId`s, and executes a **single** query: `vehicle_types WHERE make_id IN (...)`.
+3. Results are grouped by parent via `aggregateBy((v) => v.makeId)` and returned to each resolver.
+4. The loader is **per-request** (created fresh for each GraphQL request), so it also acts as an in-memory cache for duplicated keys within that request — batching *and* deduplication.
+
+Result: the example query above becomes **2 queries total** (1 for makes, 1 for all vehicle types) regardless of how many makes are in the list.
+
+## HTTP API
+
+### Health check
+
+```
+GET /
+```
+
+Returns a simple `Hello World!` probe (useful for liveness).
+
+### Trigger ingestion
+
+```
+POST /internal/vehicles/ingestion
+```
+
+Starts the ingestion pipeline (see below) and returns `202 Accepted`:
+
+```json
+{ "status": "queued" }
+```
+
+The actual per-make work happens asynchronously on the BullMQ queue.
+
+## Ingestion Pipeline
+
+1. `POST /internal/vehicles/ingestion` calls `IngestVehicleDataService.start()`.
+2. `VehicleDataSource` fetches all makes from `INGESTION_API_URL/vehicles/getallmakes?format=XML` and parses the XML response.
+3. Makes are limited to `RECORDS_TO_PROCESS` (0 = all) and transformed from raw XML/JSON shape into domain entities (`XMLMake`) via `class-transformer`.
+4. Makes are persisted to SQLite (`makes` table).
+5. One BullMQ job is enqueued per make (deduplicated by `jobId`, `attempts: 3`, exponential backoff).
+6. `IngestVehicleDataProcessor` workers (concurrency 5, rate-limited to 5 jobs/sec) fetch `GetVehicleTypesForMakeId/{id}?format=xml` for each make, transform to `XMLVehicleType`, and persist to `vehicle_types`.
+7. Transformed data is queryable through the GraphQL endpoint.
+
+All XML→JSON transformation lives in `src/vehicules/infrastructure/transform/xml.ts` and is fully unit-tested with mocked API calls.
+
+## Error Handling
+
+- **Error taxonomy** (`src/vehicules/domain/errors.ts`), all extending `IngestionError` with a machine-readable `code` and optional `cause`/`context`:
+  - `VehicleDataSourceError` (`VEHICLE_DATA_SOURCE_ERROR`) — network/API failures.
+  - `XmlParseError` (`XML_PARSE_ERROR`) — malformed XML.
+  - `TransformationError` (`TRANSFORMATION_ERROR`) — XML→JSON mapping failures.
+  - `PersistenceError` (`PERSISTENCE_ERROR`) — datastore insertion failures.
+- **Queue resilience**: failed jobs retry up to 3 times with exponential backoff (3s base); duplicate jobs are prevented via stable `jobId`s.
+- **External API pressure**: worker concurrency (5) and a rate limiter (5 req/s) keep requests conservative against the public API.
+- **Process-level safety**: `unhandledRejection` and `uncaughtException` are logged and terminate the process with a non-zero exit; NestJS shutdown hooks (`app.enableShutdownHooks()`) log orderly startup/shutdown.
+
+## Logging
+
+- **Winston** via `nest-winston`, structured **JSON** logs.
+- Level configurable through `LOG_LEVEL` (default `debug` in development).
+- Explicitly logged:
+  - API request failures (data-source errors).
+  - Transformation errors with context (make id, record counts).
+  - Queue/job failures with `makeId`, `jobId`, `attemptsMade`.
+  - Startup and shutdown events, unhandled rejections/exceptions.
+- GraphQL requests are observed by `src/shared/graphql-logger.plugin.ts` (`LoggingPlugin`).
+
+## Configuration
+
+- Config lives in `src/config/`: `app.ts`, `database.ts`, `ingestion.ts`, registered via `@nestjs/config` `registerAs` namespaces (`app.*`, `database.*`, `ingestion.*`).
+- Env files selected by `NODE_ENV` (`.env.development`, `.env.test`, `.env.production`, …).
+- **Validated at startup** by `src/config/env.validation.ts` (class-validator) — the process refuses to boot with missing/invalid variables.
+- Reasonable defaults exist for Redis host/port, records-to-process, and NODE_ENV.
+
+## Testing
+
+```bash
+# unit tests (transformation, services, resolvers, repositories)
+pnpm test
 
 # watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
-```
-
-## Run tests
-
-```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
+pnpm test:watch
 
 # test coverage
-$ pnpm run test:cov
+pnpm test:cov
+
+# end-to-end (ingestion → persistence → GraphQL)
+pnpm test:e2e
+
+# lint
+pnpm lint
+
+# format
+pnpm format
 ```
 
-## Deployment
+- Unit tests mock the external NHTSA API and cover all XML→JSON transformation logic.
+- The e2e suite (`.e2e-spec.ts`) exercises the full ingestion → SQLite persistence → GraphQL query path.
+- Coverage output is written to `coverage/`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Project Structure
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
 ```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+db/
+  datasource.ts          # TypeORM datasource for migrations
+  migrations/            # SQL migrations
+src/
+  config/                # env validation + config namespaces
+  vehicules/
+    application/         # ingestion orchestration, queue worker
+    domain/              # entities, ports, error taxonomy
+    infrastructure/
+      gql/               # resolvers, object types, dataloader
+      http/              # controllers, NHTSA data source
+      persistence/       # TypeORM entities + repositories
+      transform/         # XML → JSON transformation
+    vehicules.module.ts
+  shared/                # logger module, GraphQL logging plugin
+  app.module.ts          # root module
+  main.ts                # bootstrap
+test/
+  gql/graphql.e2e-spec.ts
+  helpers/factories.ts
+Dockerfile
+docker-compose.yml
+devenv.nix / devenv.yaml / .envrc   # optional Nix devenv
+```
