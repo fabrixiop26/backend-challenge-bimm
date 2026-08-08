@@ -8,6 +8,11 @@ import { LoggerModule } from './shared/logger/logger.module';
 import { AppConfig, DatabaseConfig, IngestionConfig } from './config';
 import { VehiculesModule } from './vehicules/vehicules.module';
 import { BullModule } from '@nestjs/bullmq';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { join } from 'node:path';
+import { DataloaderModule } from '@strv/nestjs-dataloader';
+import { LoggingPlugin } from './shared/graphql-logger.plugin';
 
 @Module({
   imports: [
@@ -36,10 +41,27 @@ import { BullModule } from '@nestjs/bullmq';
       },
       inject: [ConfigService],
     }),
+    GraphQLModule.forRootAsync({
+      driver: ApolloDriver,
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService): ApolloDriverConfig => {
+        return {
+          introspection:
+            configService.getOrThrow<string>('app.env') === 'development',
+          sortSchema: true,
+          debug: configService.getOrThrow<string>('app.env') === 'development',
+          graphiql:
+            configService.getOrThrow<string>('app.env') === 'development',
+          autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
+        };
+      },
+      inject: [ConfigService],
+    }),
+    DataloaderModule.forRoot(),
     LoggerModule,
     VehiculesModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, LoggingPlugin],
 })
 export class AppModule {}

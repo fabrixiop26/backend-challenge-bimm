@@ -1,0 +1,95 @@
+diff --git a/src/Loader.decorator.js b/src/Loader.decorator.js
+index 94e51ef5fce20748bd1ad6088f94acf9f2050c4b..b064b082b7b1675aac9168f533b1a2bb5c65c3ee 100644
+--- a/src/Loader.decorator.js
++++ b/src/Loader.decorator.js
+@@ -16,18 +16,20 @@ function createLoaderDecorator(lifetime) {
+         }
+         if (!item.dataloaders.has(Factory)) {
+             const { scope } = item.moduleRef.introspect(Factory);
+-            const factory = await (async () => {
+-                switch (scope) {
+-                    case Scope.DEFAULT: return item.moduleRef.get(Factory, { strict: false });
+-                    case Scope.TRANSIENT:
+-                    case Scope.REQUEST:
+-                    default: return await item.moduleRef
+-                        .resolve(Factory, ContextIdFactory.getByRequest(lifetime(context)), { strict: false });
+-                }
+-            })();
+-            item.dataloaders.set(Factory, factory.create(context));
++            item.dataloaders.set(Factory, (async () => {
++                const factory = await (async () => {
++                    switch (scope) {
++                        case Scope.DEFAULT: return item.moduleRef.get(Factory, { strict: false });
++                        case Scope.TRANSIENT:
++                        case Scope.REQUEST:
++                        default: return await item.moduleRef
++                            .resolve(Factory, ContextIdFactory.getByRequest(lifetime(context)), { strict: false });
++                    }
++                })();
++                return factory.create(context);
++            })());
+         }
+-        return item.dataloaders.get(Factory);
++        return await item.dataloaders.get(Factory);
+     });
+ }
+ /**
+diff --git a/src/Loader.decorator.ts b/src/Loader.decorator.ts
+index 64011dd19c052454000a4e6039291f7365f993a6..38a6aef2029f126e3b962d630587120c269ae249 100644
+--- a/src/Loader.decorator.ts
++++ b/src/Loader.decorator.ts
+@@ -20,20 +20,24 @@ function createLoaderDecorator(lifetime: LifetimeKeyFn) {
+     if (!item.dataloaders.has(Factory)) {
+       const { scope } = item.moduleRef.introspect(Factory)
+ 
+-      const factory = await (async () => {
+-        switch (scope) {
+-          case Scope.DEFAULT: return item.moduleRef.get(Factory, { strict: false })
+-          case Scope.TRANSIENT:
+-          case Scope.REQUEST:
+-          default: return await item.moduleRef
+-            .resolve(Factory, ContextIdFactory.getByRequest(lifetime(context)), { strict: false })
+-        }
+-      })()
+-
+-      item.dataloaders.set(Factory, factory.create(context))
++      // Store the creation promise synchronously, before any await, so concurrent resolutions for the same Factory
++      // within one request share a single DataLoader instead of each creating their own.
++      item.dataloaders.set(Factory, (async () => {
++        const factory = await (async () => {
++          switch (scope) {
++            case Scope.DEFAULT: return item.moduleRef.get(Factory, { strict: false })
++            case Scope.TRANSIENT:
++            case Scope.REQUEST:
++            default: return await item.moduleRef
++              .resolve(Factory, ContextIdFactory.getByRequest(lifetime(context)), { strict: false })
++          }
++        })()
++
++        return factory.create(context)
++      })())
+     }
+ 
+-    return item.dataloaders.get(Factory)
++    return await item.dataloaders.get(Factory)
+   })
+ }
+ 
+diff --git a/src/internal.ts b/src/internal.ts
+index 74ac836a78f12a13dccecda998d775de71ce2d39..669912cce0dbec862b71e839323d917e14ccb10f 100644
+--- a/src/internal.ts
++++ b/src/internal.ts
+@@ -12,8 +12,11 @@ const OPTIONS_TOKEN = Symbol('DataloaderModuleOptions')
+ interface StoreItem {
+   /** ModuleRef is used by the `@Loader()` decorator to pull the Factory instance from Nest's DI container */
+   moduleRef: ModuleRef
+-  /** Dataloaders already constructed by a given Factory for this request. */
+-  dataloaders: Map<Factory, DataLoader<unknown, unknown>>
++  /**
++   * Dataloaders already constructed by a given Factory for this request. Holds the creation promise rather than the
++   * resolved instance so that it can be stored synchronously, keeping concurrent resolutions on one loader.
++   */
++  dataloaders: Map<Factory, Promise<DataLoader<unknown, unknown>>>
+ }
+ 
+ /**

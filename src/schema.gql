@@ -1,0 +1,28 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type Make {
+  createdAt: DateTime!
+  makeId: ID!
+  makeName: String!
+  updatedAt: DateTime!
+  vehicleTypes: [VehicleType!]!
+}
+
+type Query {
+  make(id: Int!): Make!
+  makes(limit: Int = 25, offset: Int = 0): [Make!]!
+}
+
+type VehicleType {
+  make: Make
+  makeId: Int!
+  typeId: ID!
+  typeName: String!
+}

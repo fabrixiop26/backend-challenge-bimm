@@ -1,4 +1,7 @@
 allowBuilds:
+  '@apollo/protobufjs': true
   msgpackr-extract: true
   sqlite3: true
   unrs-resolver: true
+patchedDependencies:
+  '@strv/nestjs-dataloader@0.4.0': patches/@strv__nestjs-dataloader@0.4.0.patch

@@ -8,8 +8,7 @@ export const dataSourceOptions: DataSourceOptions = {
   migrations: [__dirname + '/migrations/**/*{.ts,.js}'],
   migrationsTableName: 'migrations_history',
   synchronize: false,
-  logging:
-    process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
+  logging: process.env.NODE_ENV === 'development' ? ['query'] : ['error'],
 };
 
 export default new DataSource(dataSourceOptions);

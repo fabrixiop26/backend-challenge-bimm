@@ -13,6 +13,8 @@ import { VEHICLE_TYPE_REPOSITORY } from './domain/ports/vehicle-type-repository.
 import { VehicleTypeRepository } from './infrastructure/persistence/typeorm/vehicle-type.repository';
 import { IngestVehicleDataProcessor } from './application/services/ingest-vehicle-data.processor';
 import { VEHICLES_QUEUE_NAME } from './constants/queues';
+import { MakeVehicleTypeLoaderFactory } from './infrastructure/gql/make-vehicle-type.loader';
+import { MakeResolver } from './infrastructure/gql/make.resolver';
 
 @Module({
   imports: [
@@ -26,6 +28,8 @@ import { VEHICLES_QUEUE_NAME } from './constants/queues';
     { provide: MAKE_REPOSITORY, useClass: MakeRepository },
     IngestVehicleDataService,
     IngestVehicleDataProcessor,
+    MakeVehicleTypeLoaderFactory,
+    MakeResolver,
   ],
 })
 export class VehiculesModule {}

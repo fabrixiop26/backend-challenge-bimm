@@ -5,7 +5,7 @@ export const VEHICLE_TYPE_REPOSITORY = Symbol('VEHICLE_TYPE_REPOSITORY');
 export interface FindAllOptions {
   limit?: number;
   offset?: number;
-  search?: string;
+  makeIdOrIds?: number | number[];
 }
 
 export interface IVehicleTypeRepository {

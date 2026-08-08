@@ -5,7 +5,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { VehicleTypeEntity } from './vehicle-type.entity';
-import { Repository } from 'typeorm';
+import { FindOptionsWhere, In, Repository } from 'typeorm';
 import { VehicleTypeWithMakeId } from '@/vehicules/domain/entities/vehicle-type';
 
 @Injectable()
@@ -18,11 +18,18 @@ export class VehicleTypeRepository implements IVehicleTypeRepository {
     await this.repository.save(vehicleTypes);
   }
   async findAll(options?: FindAllOptions): Promise<VehicleTypeWithMakeId[]> {
-    const entities = await this.repository.find({
+    const whereConditions: FindOptionsWhere<VehicleTypeEntity> = {};
+    if (options?.makeIdOrIds) {
+      const ids = Array.isArray(options.makeIdOrIds)
+        ? options.makeIdOrIds
+        : [options.makeIdOrIds];
+      whereConditions.makeId = In(ids);
+    }
+    return this.repository.find({
       take: options?.limit,
       skip: options?.offset,
+      where: whereConditions,
     });
-    return entities;
   }
   async findById(id: number): Promise<VehicleTypeWithMakeId | null> {
     const entity = await this.repository.findOneBy({ typeId: id });

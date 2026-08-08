@@ -4,7 +4,10 @@ import {
   type IVehicleDataSource,
   VEHICLE_DATA_SOURCE,
 } from '@/vehicules/domain/ports/vehicle-data-source.port';
-import { type IVehicleTypeRepository } from '@/vehicules/domain/ports/vehicle-type-repository.port';
+import {
+  VEHICLE_TYPE_REPOSITORY,
+  type IVehicleTypeRepository,
+} from '@/vehicules/domain/ports/vehicle-type-repository.port';
 import { XMLVehicleType } from '@/vehicules/infrastructure/transform/xml';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject } from '@nestjs/common';
@@ -19,7 +22,7 @@ export class IngestVehicleDataProcessor extends WorkerHost {
   constructor(
     @Inject(VEHICLE_DATA_SOURCE)
     private readonly vehicleDataSource: IVehicleDataSource,
-    @Inject(VEHICLE_DATA_SOURCE)
+    @Inject(VEHICLE_TYPE_REPOSITORY)
     private readonly vehicleTypeRepository: IVehicleTypeRepository,
   ) {
     super();
