@@ -3,7 +3,15 @@
   "rootDir": ".",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
+  "setupFiles": ["<rootDir>/jest.setup.ts"],
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "transformIgnorePatterns": [
+    "node_modules/(?!.*(@strv/nestjs-dataloader|@faker-js/faker))"
+  ],
+  "moduleNameMapper": {
+    "^@/test/(.*)$": "<rootDir>/$1",
+    "^@/(.*)$": "<rootDir>/../src/$1"
   }
 }

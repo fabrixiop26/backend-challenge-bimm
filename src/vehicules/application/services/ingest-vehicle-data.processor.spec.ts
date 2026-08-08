@@ -1,0 +1,60 @@
+import { Test } from '@nestjs/testing';
+import { Job } from 'bullmq';
+import { MakeFactory, RawVehicleTypeFactory } from '@/test/helpers/factories';
+import { Make } from '@/vehicules/domain/entities/make';
+import { VEHICLE_TYPE_REPOSITORY } from '@/vehicules/domain/ports/vehicle-type-repository.port';
+import { VEHICLE_DATA_SOURCE } from '@/vehicules/domain/ports/vehicle-data-source.port';
+import { IngestVehicleDataProcessor } from './ingest-vehicle-data.processor';
+
+describe('IngestVehicleDataProcessor', () => {
+  let processor: IngestVehicleDataProcessor;
+  let dataSource: { fetchVehicleTypesForMake: jest.Mock };
+  let repository: { saveAll: jest.Mock };
+
+  beforeEach(async () => {
+    dataSource = { fetchVehicleTypesForMake: jest.fn() };
+    repository = { saveAll: jest.fn() };
+
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        IngestVehicleDataProcessor,
+        { provide: VEHICLE_DATA_SOURCE, useValue: dataSource },
+        { provide: VEHICLE_TYPE_REPOSITORY, useValue: repository },
+      ],
+    }).compile();
+
+    processor = moduleRef.get(IngestVehicleDataProcessor);
+  });
+
+  it('fetches and persists vehicle types tagged with the job make id', async () => {
+    const make = MakeFactory.build();
+    const rawTypes = [RawVehicleTypeFactory.build()];
+    dataSource.fetchVehicleTypesForMake.mockResolvedValue(rawTypes);
+
+    const job = { data: make } as Job<Make>;
+
+    await processor.process(job);
+
+    expect(dataSource.fetchVehicleTypesForMake).toHaveBeenCalledWith(
+      make.makeId,
+    );
+    expect(repository.saveAll).toHaveBeenCalledTimes(1);
+    expect(repository.saveAll).toHaveBeenCalledWith([
+      {
+        typeId: rawTypes[0].VehicleTypeId,
+        typeName: rawTypes[0].VehicleTypeName,
+        makeId: make.makeId,
+      },
+    ]);
+  });
+
+  it('propagates fetch errors so the queue can retry the job', async () => {
+    const make = MakeFactory.build();
+    dataSource.fetchVehicleTypesForMake.mockRejectedValue(new Error('timeout'));
+
+    await expect(
+      processor.process({ data: make } as Job<Make>),
+    ).rejects.toThrow('timeout');
+    expect(repository.saveAll).not.toHaveBeenCalled();
+  });
+});

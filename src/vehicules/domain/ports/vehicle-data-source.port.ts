@@ -6,7 +6,7 @@ export interface RawMake {
 }
 
 export interface RawVehicleType {
-  VehicleTypeId: string;
+  VehicleTypeId: number;
   VehicleTypeName: string;
 }
 

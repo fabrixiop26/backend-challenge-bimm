@@ -48,9 +48,6 @@ export class VehicleDataSource implements IVehicleDataSource {
         ),
     );
     const data = this.parser.parse(response.data) as AllMakesXMLResponse;
-    /* return data.Response.Results.AllVehicleMakes.map((raw) =>
-      plainToInstance(RawMake, raw, { excludeExtraneousValues: true }),
-    ); */
     return data.Response.Results.AllVehicleMakes;
   }
   async fetchVehicleTypesForMake(makeId: number): Promise<RawVehicleType[]> {
@@ -70,9 +67,6 @@ export class VehicleDataSource implements IVehicleDataSource {
     const data = this.parser.parse(
       response.data,
     ) as VehicleTypesForMakeXMLResponse;
-    /* return data.Response.Results.VehicleTypesForMakeIds.map((raw) =>
-      plainToInstance(RawVehicleType, raw, { excludeExtraneousValues: true }),
-    ); */
     return data.Response.Results.VehicleTypesForMakeIds;
   }
 }
