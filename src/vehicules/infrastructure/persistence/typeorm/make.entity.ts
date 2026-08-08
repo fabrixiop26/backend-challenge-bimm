@@ -3,7 +3,8 @@ import {
   Entity,
   PrimaryColumn,
   Column,
-  OneToMany,
+  ManyToMany,
+  JoinTable,
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -19,7 +20,15 @@ export class MakeEntity {
   @Expose()
   makeName!: string;
 
-  @OneToMany(() => VehicleTypeEntity, (type) => type.make, { cascade: true })
+  @ManyToMany(() => VehicleTypeEntity, (type) => type.makes, {
+    cascade: ['insert', 'update'],
+    onDelete: 'CASCADE',
+  })
+  @JoinTable({
+    name: 'make_vehicle_types',
+    joinColumn: { name: 'make_id' },
+    inverseJoinColumn: { name: 'vehicle_type_id' },
+  })
   @Expose()
   @Type(() => VehicleTypeEntity)
   vehicleTypes!: VehicleTypeEntity[];

@@ -69,10 +69,12 @@ export class IngestVehicleDataService {
         data: make,
         name: 'process-item',
         opts: {
-          // I don't want duplicate jobs
-          jobId: `vehicles-for-make-${make.makeId}`,
           attempts: 3,
           backoff: { type: 'exponential', delay: 3000 },
+          // I don't want duplicate jobs and would like to re run this as well
+          jobId: `vehicles-for-make-${make.makeId}`,
+          removeOnComplete: true,
+          removeOnFail: true,
         },
       }),
     );

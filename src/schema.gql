@@ -16,13 +16,11 @@ type Make {
 }
 
 type Query {
-  make(id: Int!): Make!
+  make(id: Int!): Make
   makes(limit: Int = 25, offset: Int = 0): [Make!]!
 }
 
 type VehicleType {
-  make: Make
-  makeId: Int!
   typeId: Int!
   typeName: String!
 }

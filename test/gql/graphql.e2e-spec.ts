@@ -76,9 +76,10 @@ export const createMockMakeRepository = (): jest.Mocked<IMakeRepository> => ({
 
 export const createMockVehicleRepository =
   (): jest.Mocked<IVehicleTypeRepository> => ({
-    saveAll: jest.fn(),
+    saveForMake: jest.fn(),
     findAll: jest.fn(),
     findById: jest.fn(),
+    findForMake: jest.fn(),
     count: jest.fn(),
   });
 
@@ -122,7 +123,7 @@ describe('GraphQL API (dataloader batching)', () => {
       MakeFactory.build(),
       MakeFactory.build(),
     ]);
-    vehicleTypeRepo.findAll.mockResolvedValueOnce([
+    vehicleTypeRepo.findForMake.mockResolvedValueOnce([
       VehicleTypeFactory.buildForMake(1),
       VehicleTypeFactory.buildForMake(1),
     ]);
@@ -139,13 +140,13 @@ describe('GraphQL API (dataloader batching)', () => {
     expect(makeRepo.findAll).toHaveBeenCalledTimes(1);
     expect(makeRepo.findAll).toHaveBeenCalledWith({ limit: 5, offset: 0 });
     // This ensures only called once
-    expect(vehicleTypeRepo.findAll).toHaveBeenCalledTimes(1);
+    expect(vehicleTypeRepo.findForMake).toHaveBeenCalledTimes(1);
   });
 
   it('resolves vehicle types for a single make through the loader', async () => {
     const make = MakeWithTypesFactory.build();
     makeRepo.findById.mockResolvedValueOnce(make);
-    vehicleTypeRepo.findAll.mockResolvedValueOnce([
+    vehicleTypeRepo.findForMake.mockResolvedValueOnce([
       VehicleTypeFactory.buildForMake(make.makeId),
       VehicleTypeFactory.buildForMake(make.makeId),
     ]);
@@ -161,9 +162,7 @@ describe('GraphQL API (dataloader batching)', () => {
     expect(data.make!.vehicleTypes).toHaveLength(2);
 
     expect(makeRepo.findById).toHaveBeenCalledWith(make.makeId);
-    expect(vehicleTypeRepo.findAll).toHaveBeenCalledTimes(1);
-    expect(vehicleTypeRepo.findAll).toHaveBeenCalledWith({
-      makeIdOrIds: [make.makeId],
-    });
+    expect(vehicleTypeRepo.findForMake).toHaveBeenCalledTimes(1);
+    expect(vehicleTypeRepo.findForMake).toHaveBeenCalledWith([make.makeId]);
   });
 });

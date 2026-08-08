@@ -3,7 +3,6 @@ import { of, throwError } from 'rxjs';
 import { VehicleDataSource } from './vehicle-data-source';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
 import {
   VehicleDataSourceError,
   XmlParseError,

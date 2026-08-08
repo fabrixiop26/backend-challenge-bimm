@@ -1,4 +1,4 @@
-import { MakeWithTypes } from '@/vehicules/domain/entities/make';
+import { Make, MakeWithTypes } from '@/vehicules/domain/entities/make';
 import {
   FindAllOptions,
   IMakeRepository,
@@ -18,7 +18,7 @@ export class MakeRepository implements IMakeRepository {
     @InjectRepository(MakeEntity)
     private readonly repository: Repository<MakeEntity>,
   ) {}
-  async saveAll(makes: MakeWithTypes[]): Promise<void> {
+  async saveAll(makes: Make[]): Promise<void> {
     await this.repository.save(makes.map(toEntity));
   }
   async findAll(options?: FindAllOptions): Promise<MakeWithTypes[]> {

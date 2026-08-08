@@ -5,7 +5,7 @@ import { IngestVehicleDataService } from '@/vehicules/application/services/inges
 export class VehicleIngestionController {
   constructor(private readonly ingestionService: IngestVehicleDataService) {}
 
-  @Post("ingestion")
+  @Post('ingestion')
   @HttpCode(HttpStatus.ACCEPTED)
   async triggerIngestion() {
     await this.ingestionService.start();

@@ -29,7 +29,7 @@ export class MakeResolver {
   makes(@Args() args: PaginationArgs) {
     return this.repository.findAll(args);
   }
-  @Query(() => MakeGql)
+  @Query(() => MakeGql, { nullable: true })
   make(@Args('id', { type: () => Int }) id: number) {
     return this.repository.findById(id);
   }

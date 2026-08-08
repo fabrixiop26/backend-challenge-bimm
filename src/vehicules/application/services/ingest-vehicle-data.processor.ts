@@ -39,9 +39,7 @@ export class IngestVehicleDataProcessor extends WorkerHost {
       const vehicleTypes =
         await this.vehicleDataSource.fetchVehicleTypesForMake(makeId);
       const entities = this.transformVehicleTypes(vehicleTypes, makeId);
-      await this.vehicleTypeRepository.saveAll(
-        entities.map((e) => ({ ...e, makeId })),
-      );
+      await this.vehicleTypeRepository.saveForMake(makeId, entities);
       this.logger.log(
         `Ingested ${entities.length} vehicle types for make ${makeId}`,
       );

@@ -26,10 +26,7 @@ export class MakeVehicleTypeLoaderFactory extends DataloaderFactory<
     super();
   }
   async load(ids: number[]): Promise<MakeVehicleTypeInfo[]> {
-    const vehicleTypes = await this.vehicleTypeRepository.findAll({
-      makeIdOrIds: ids,
-    });
-
+    const vehicleTypes = await this.vehicleTypeRepository.findForMake(ids);
     return this.aggregateBy(vehicleTypes, (v) => v.makeId);
   }
   id(entity: MakeVehicleTypeInfo): number {

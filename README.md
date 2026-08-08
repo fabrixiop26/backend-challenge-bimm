@@ -228,7 +228,7 @@ pnpm start:dev
 
 ## Data Model
 
-Two tables, a one-to-many relationship:
+Three tables, a many-to-many relationship between makes and vehicle types (a vehicle type can be reused across makes):
 
 ### `makes`
 
@@ -241,15 +241,27 @@ Two tables, a one-to-many relationship:
 
 ### `vehicle_types`
 
-| Column    | Type      | Constraints                                  | Notes                     |
-| --------- | --------- | -------------------------------------------- | ------------------------- |
-| `id`      | INTEGER   | PRIMARY KEY                                  | NHTSA `VehicleTypeId`     |
-| `name`    | VARCHAR   | NOT NULL                                     | NHTSA `VehicleTypeName`   |
-| `make_id` | INTEGER   | NOT NULL, FK → `makes(id)` ON DELETE CASCADE | Parent make               |
+| Column    | Type      | Constraints   | Notes                 |
+| --------- | --------- | ------------- | --------------------- |
+| `id`      | INTEGER   | PRIMARY KEY   | NHTSA `VehicleTypeId` |
+| `name`    | VARCHAR   | NOT NULL      | NHTSA `VehicleTypeName` |
 
-Index: `(id, make_id)` on `vehicle_types` for fast lookups by parent.
+Vehicle types are stored once (deduplicated by NHTSA `VehicleTypeId`) and shared across makes.
 
-Deleting a `makes` row cascades to its `vehicle_types`. Entities live in `src/vehicules/infrastructure/persistence/typeorm/`.
+### `make_vehicle_types`
+
+| Column           | Type    | Constraints                                           | Notes            |
+| ---------------- | ------- | ----------------------------------------------------- | ---------------- |
+| `make_id`        | INTEGER | PK part, FK → `makes(id)` ON DELETE CASCADE           | Parent make      |
+| `vehicle_type_id`| INTEGER | PK part, FK → `vehicle_types(id)` ON DELETE CASCADE   | Shared type      |
+
+Composite primary key `(make_id, vehicle_type_id)` prevents duplicate links.
+
+Deletion semantics:
+- Deleting a `vehicle_types` row cascades through the join table, removing the type from every make that linked to it.
+- Deleting a `makes` row cascades through the join table only — the shared `vehicle_types` rows are **not** deleted.
+
+Entities live in `src/vehicules/infrastructure/persistence/typeorm/`.
 
 ## GraphQL API
 
@@ -261,8 +273,6 @@ Single endpoint: **`/graphql`** (Apollo). The schema is auto-generated (`src/sch
 type VehicleType {
   typeId: Int!
   typeName: String!
-  makeId: Int!
-  make: Make
 }
 
 type Make {
@@ -362,7 +372,7 @@ This repo avoids it with a **DataLoader** (`@strv/nestjs-dataloader`): `src/vehi
 How it works:
 
 1. The `vehicleTypes` field resolver in `MakeResolver` does **not** query the DB directly. It calls `loader.load(make.makeId)` and returns the deferred result.
-2. The DataLoader **batches** all `load()` calls made in the same tick of the request, collects the requested `makeId`s, and executes a **single** query: `vehicle_types WHERE make_id IN (...)`.
+2. The DataLoader **batches** all `load()` calls made in the same tick of the request, collects the requested `makeId`s, and executes a **single** query: `vehicle_types INNER JOIN make_vehicle_types WHERE make_id IN (...)` (via `findForMake`).
 3. Results are grouped by parent via `aggregateBy((v) => v.makeId)` and returned to each resolver.
 4. The loader is **per-request** (created fresh for each GraphQL request), so it also acts as an in-memory cache for duplicated keys within that request — batching *and* deduplication.
 
@@ -399,7 +409,7 @@ The actual per-make work happens asynchronously on the BullMQ queue.
 3. Makes are limited to `RECORDS_TO_PROCESS` (0 = all) and transformed from raw XML/JSON shape into domain entities (`XMLMake`) via `class-transformer`.
 4. Makes are persisted to SQLite (`makes` table).
 5. One BullMQ job is enqueued per make (deduplicated by `jobId`, `attempts: 3`, exponential backoff).
-6. `IngestVehicleDataProcessor` workers (concurrency 5, rate-limited to 5 jobs/sec) fetch `GetVehicleTypesForMakeId/{id}?format=xml` for each make, transform to `XMLVehicleType`, and persist to `vehicle_types`.
+6. `IngestVehicleDataProcessor` workers (concurrency 5, rate-limited to 5 jobs/sec) fetch `GetVehicleTypesForMakeId/{id}?format=xml` for each make, transform to `XMLVehicleType`, upsert into `vehicle_types` (deduplicated by `VehicleTypeId`), and link the make to those types via `make_vehicle_types`.
 7. Transformed data is queryable through the GraphQL endpoint.
 
 All XML→JSON transformation lives in `src/vehicules/infrastructure/transform/xml.ts` and is fully unit-tested with mocked API calls.

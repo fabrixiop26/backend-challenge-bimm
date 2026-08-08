@@ -1,5 +1,4 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql';
-import { MakeGql } from './make.type';
 
 @ObjectType('VehicleType')
 export class VehicleTypeGql {
@@ -8,10 +7,4 @@ export class VehicleTypeGql {
 
   @Field()
   typeName!: string;
-
-  @Field(() => Int)
-  makeId!: number;
-
-  @Field(() => MakeGql, { nullable: true })
-  make?: MakeGql;
 }

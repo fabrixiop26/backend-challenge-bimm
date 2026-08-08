@@ -10,7 +10,7 @@ import { IngestVehicleDataProcessor } from './ingest-vehicle-data.processor';
 describe('IngestVehicleDataProcessor', () => {
   let processor: IngestVehicleDataProcessor;
   let dataSource: { fetchVehicleTypesForMake: jest.Mock };
-  let repository: { saveAll: jest.Mock };
+  let repository: { saveForMake: jest.Mock };
 
   beforeAll(() => {
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
@@ -19,7 +19,7 @@ describe('IngestVehicleDataProcessor', () => {
 
   beforeEach(async () => {
     dataSource = { fetchVehicleTypesForMake: jest.fn() };
-    repository = { saveAll: jest.fn() };
+    repository = { saveForMake: jest.fn() };
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -44,12 +44,11 @@ describe('IngestVehicleDataProcessor', () => {
     expect(dataSource.fetchVehicleTypesForMake).toHaveBeenCalledWith(
       make.makeId,
     );
-    expect(repository.saveAll).toHaveBeenCalledTimes(1);
-    expect(repository.saveAll).toHaveBeenCalledWith([
+    expect(repository.saveForMake).toHaveBeenCalledTimes(1);
+    expect(repository.saveForMake).toHaveBeenCalledWith(make.makeId, [
       {
         typeId: rawTypes[0].VehicleTypeId,
         typeName: rawTypes[0].VehicleTypeName,
-        makeId: make.makeId,
       },
     ]);
   });
@@ -61,6 +60,6 @@ describe('IngestVehicleDataProcessor', () => {
     await expect(
       processor.process({ data: make } as Job<Make>),
     ).rejects.toThrow('timeout');
-    expect(repository.saveAll).not.toHaveBeenCalled();
+    expect(repository.saveForMake).not.toHaveBeenCalled();
   });
 });
