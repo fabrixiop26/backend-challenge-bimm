@@ -1,7 +1,7 @@
 export const VEHICLE_DATA_SOURCE = Symbol('VEHICLE_DATA_SOURCE');
 
 export interface RawMake {
-  Make_ID: string;
+  Make_ID: number;
   Make_Name: string;
 }
 
@@ -12,5 +12,5 @@ export interface RawVehicleType {
 
 export interface IVehicleDataSource {
   fetchAllMakes(): Promise<RawMake[]>;
-  fetchVehicleTypesForMake(makeId: string): Promise<RawVehicleType[]>;
+  fetchVehicleTypesForMake(makeId: number): Promise<RawVehicleType[]>;
 }

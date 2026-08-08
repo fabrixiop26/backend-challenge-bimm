@@ -4,12 +4,28 @@ import { VehicleTypeEntity } from './infrastructure/persistence/typeorm/vehicle-
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { VehicleDataSource } from './infrastructure/http/vehicle-data-source';
+import { BullModule } from '@nestjs/bullmq';
+import { VEHICLE_DATA_SOURCE } from './domain/ports/vehicle-data-source.port';
+import { MAKE_REPOSITORY } from './domain/ports/make-repository.port';
+import { MakeRepository } from './infrastructure/persistence/typeorm/make.repository';
+import { IngestVehicleDataService } from './application/services/ingest-vehicle-data.service';
+import { VEHICLE_TYPE_REPOSITORY } from './domain/ports/vehicle-type-repository.port';
+import { VehicleTypeRepository } from './infrastructure/persistence/typeorm/vehicle-type.repository';
+import { IngestVehicleDataProcessor } from './application/services/ingest-vehicle-data.processor';
+import { VEHICLES_QUEUE_NAME } from './constants/queues';
 
 @Module({
   imports: [
     HttpModule,
     TypeOrmModule.forFeature([MakeEntity, VehicleTypeEntity]),
+    BullModule.registerQueue({ name: VEHICLES_QUEUE_NAME }),
   ],
-  providers: [VehicleDataSource],
+  providers: [
+    { provide: VEHICLE_DATA_SOURCE, useClass: VehicleDataSource },
+    { provide: VEHICLE_TYPE_REPOSITORY, useClass: VehicleTypeRepository },
+    { provide: MAKE_REPOSITORY, useClass: MakeRepository },
+    IngestVehicleDataService,
+    IngestVehicleDataProcessor,
+  ],
 })
 export class VehiculesModule {}

@@ -1,3 +1,4 @@
+import { Expose, Type } from 'class-transformer';
 import {
   Entity,
   PrimaryColumn,
@@ -10,13 +11,17 @@ import { VehicleTypeEntity } from './vehicle-type.entity';
 
 @Entity('makes')
 export class MakeEntity {
-  @PrimaryColumn({ name: 'make_id' })
-  makeId!: string;
+  @PrimaryColumn({ name: 'id' })
+  @Expose()
+  makeId!: number;
 
-  @Column({ name: 'make_name' })
+  @Column({ name: 'name' })
+  @Expose()
   makeName!: string;
 
   @OneToMany(() => VehicleTypeEntity, (type) => type.make, { cascade: true })
+  @Expose()
+  @Type(() => VehicleTypeEntity)
   vehicleTypes!: VehicleTypeEntity[];
 
   @CreateDateColumn({ name: 'created_at' })
