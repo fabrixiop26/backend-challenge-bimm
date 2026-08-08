@@ -65,14 +65,10 @@ const VEHICLE_TYPES_XML = `
     </Results>
   </Response>
 `;
-const TEST_URL = 'example';
 
 describe('VehicleDataSource', () => {
   const httpService = {
     get: jest.fn(),
-  };
-  const config = {
-    getOrThrow: jest.fn().mockReturnValue(TEST_URL),
   };
   let dataSource: VehicleDataSource;
   beforeAll(() => {
@@ -89,10 +85,6 @@ describe('VehicleDataSource', () => {
           provide: HttpService,
           useValue: httpService,
         },
-        {
-          provide: ConfigService,
-          useValue: config,
-        },
       ],
     }).compile();
     dataSource = module.get<VehicleDataSource>(VehicleDataSource);
@@ -104,7 +96,7 @@ describe('VehicleDataSource', () => {
     const result = await dataSource.fetchAllMakes();
 
     expect(httpService.get).toHaveBeenCalledWith(
-      `${TEST_URL}/vehicles/getallmakes?format=XML`,
+      `/vehicles/getallmakes?format=XML`,
     );
     expect(result).toEqual([
       { Make_ID: 12858, Make_Name: '#1 ALPINE CUSTOMS' },
@@ -128,7 +120,7 @@ describe('VehicleDataSource', () => {
     const result = await dataSource.fetchVehicleTypesForMake(440);
 
     expect(httpService.get).toHaveBeenCalledWith(
-      `${TEST_URL}/vehicles/GetVehicleTypesForMakeId/440?format=xml`,
+      `/vehicles/GetVehicleTypesForMakeId/440?format=xml`,
     );
     expect(result).toEqual([
       { VehicleTypeId: 2, VehicleTypeName: 'Passenger Car' },

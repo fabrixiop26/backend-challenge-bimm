@@ -1,6 +1,5 @@
 import { HttpService } from '@nestjs/axios';
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import { XMLParser } from 'fast-xml-parser';
 import { firstValueFrom } from 'rxjs';
@@ -28,22 +27,17 @@ export class VehicleDataSource implements IVehicleDataSource {
   private readonly logger = new Logger(VehicleDataSource.name);
   private readonly parser = new XMLParser();
 
-  constructor(
-    private readonly httpService: HttpService,
-    private readonly config: ConfigService,
-  ) {}
+  constructor(private readonly httpService: HttpService) {}
 
   async fetchAllMakes(): Promise<RawMake[]> {
-    const baseUrl = this.config.getOrThrow<string>('ingestion.apiUrl');
-    const xml = await this.fetch(`${baseUrl}/vehicles/getallmakes?format=XML`);
+    const xml = await this.fetch('/vehicles/getallmakes?format=XML');
     const data = this.parseXml<AllMakesXMLResponse>(xml);
     return this.extractResults(data, 'AllVehicleMakes');
   }
 
   async fetchVehicleTypesForMake(makeId: number): Promise<RawVehicleType[]> {
-    const baseUrl = this.config.getOrThrow<string>('ingestion.apiUrl');
     const xml = await this.fetch(
-      `${baseUrl}/vehicles/GetVehicleTypesForMakeId/${makeId}?format=xml`,
+      `/vehicles/GetVehicleTypesForMakeId/${makeId}?format=xml`,
     );
     const data = this.parseXml<VehicleTypesForMakeXMLResponse>(xml);
     return this.extractResults(data, 'VehicleTypesForMakeIds');

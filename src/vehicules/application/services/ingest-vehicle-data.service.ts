@@ -11,12 +11,12 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { plainToInstance } from 'class-transformer';
 import {
-  IngestionError,
   PersistenceError,
   TransformationError,
 } from '@/vehicules/domain/errors';
 import { XMLMake } from '@/vehicules/infrastructure/transform/xml';
 import { VEHICLES_QUEUE_NAME } from '@/vehicules/constants/queues';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class IngestVehicleDataService {
@@ -26,16 +26,22 @@ export class IngestVehicleDataService {
     @Inject(VEHICLE_DATA_SOURCE)
     private readonly vehicleDataSource: IVehicleDataSource,
     @Inject(MAKE_REPOSITORY) private readonly repository: IMakeRepository,
-    @InjectQueue(VEHICLES_QUEUE_NAME) private queue: Queue,
+    @InjectQueue(VEHICLES_QUEUE_NAME) private readonly queue: Queue,
+    private readonly configService: ConfigService,
   ) {}
   async start() {
     this.logger.log('Starting vehicle data ingestion');
+
+    const limit = this.configService.getOrThrow<number>(
+      'ingestion.recordsToProcess',
+    );
 
     const makes = await this.vehicleDataSource.fetchAllMakes();
 
     let domainEntities: XMLMake[];
     try {
-      domainEntities = plainToInstance(XMLMake, makes, {
+      const recordsToProcess = limit === 0 ? makes : makes.splice(0, limit);
+      domainEntities = plainToInstance(XMLMake, recordsToProcess, {
         excludeExtraneousValues: true,
       });
     } catch (error) {
@@ -63,6 +69,8 @@ export class IngestVehicleDataService {
         data: make,
         name: 'process-item',
         opts: {
+          // I don't want duplicate jobs
+          jobId: `vehicles-for-make-${make.makeId}`,
           attempts: 3,
           backoff: { type: 'exponential', delay: 3000 },
         },

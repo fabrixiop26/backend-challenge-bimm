@@ -9,6 +9,7 @@ import { MAKE_REPOSITORY } from '@/vehicules/domain/ports/make-repository.port';
 import { VEHICLE_DATA_SOURCE } from '@/vehicules/domain/ports/vehicle-data-source.port';
 import { IngestVehicleDataService } from './ingest-vehicle-data.service';
 import { plainToInstance } from 'class-transformer';
+import { ConfigService } from '@nestjs/config';
 
 describe('IngestVehicleDataService', () => {
   let service: IngestVehicleDataService;
@@ -31,6 +32,9 @@ describe('IngestVehicleDataService', () => {
     };
     repository = { saveAll: jest.fn() };
     queue = { addBulk: jest.fn(), add: jest.fn() };
+    const config = {
+      getOrThrow: jest.fn(() => 0),
+    };
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -38,6 +42,7 @@ describe('IngestVehicleDataService', () => {
         { provide: VEHICLE_DATA_SOURCE, useValue: dataSource },
         { provide: MAKE_REPOSITORY, useValue: repository },
         { provide: getQueueToken(VEHICLES_QUEUE_NAME), useValue: queue },
+        { provide: ConfigService, useValue: config },
       ],
     }).compile();
 

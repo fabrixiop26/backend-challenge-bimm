@@ -15,13 +15,25 @@ import { IngestVehicleDataProcessor } from './application/services/ingest-vehicl
 import { VEHICLES_QUEUE_NAME } from './constants/queues';
 import { MakeVehicleTypeLoaderFactory } from './infrastructure/gql/make-vehicle-type.loader';
 import { MakeResolver } from './infrastructure/gql/make.resolver';
+import { VehicleIngestionController } from './infrastructure/http/vehicle-ingestion.controller';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 
 @Module({
   imports: [
-    HttpModule.register({ timeout: 5_000 }),
+    HttpModule.registerAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => {
+        return {
+          timeout: 5_000,
+          baseURL: configService.getOrThrow('ingestion.apiUrl'),
+        };
+      },
+      inject: [ConfigService],
+    }),
     TypeOrmModule.forFeature([MakeEntity, VehicleTypeEntity]),
     BullModule.registerQueue({ name: VEHICLES_QUEUE_NAME }),
   ],
+  controllers: [VehicleIngestionController],
   providers: [
     { provide: VEHICLE_DATA_SOURCE, useClass: VehicleDataSource },
     { provide: VEHICLE_TYPE_REPOSITORY, useClass: VehicleTypeRepository },

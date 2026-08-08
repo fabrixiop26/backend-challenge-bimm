@@ -9,7 +9,7 @@ import {
 } from 'class-validator';
 
 class EnvironmentVariables {
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
   APP_NAME!: string;
   @IsNotEmpty()
