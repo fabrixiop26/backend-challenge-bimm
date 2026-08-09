@@ -128,8 +128,11 @@ docker compose up redis
 The datastore uses explicit migrations (`synchronize: false`):
 
 ```bash
+pnpm build:migrations
 pnpm migrations:run
 ```
+
+_Note_: We need to build a small subset of the app first to run migrations against the compiled code. That's what `build:migrations` does
 
 > Uses `db/datasource.ts` and the `DATABASE_PATH` env var. Creates `makes`, `vehicle_types`, and the `migrations_history` table.
 
@@ -222,6 +225,7 @@ It might take a while for everything to be ready but once inside the devenv shel
 ```bash
 pnpm install
 cp .env.example .env.development   # and fill values
+pnpm build:migrations
 pnpm migrations:run
 pnpm start:dev
 ```
@@ -236,8 +240,6 @@ Three tables, a many-to-many relationship between makes and vehicle types (a veh
 | ------------ | --------- | ------------------ | --------------------------------- |
 | `id`         | INTEGER   | PRIMARY KEY        | NHTSA `Make_ID`                   |
 | `name`       | VARCHAR   | NOT NULL           | NHTSA `Make_Name`                 |
-| `created_at` | DATETIME  | NOT NULL, DEFAULT  | Set by TypeORM                    |
-| `updated_at` | DATETIME  | NOT NULL, DEFAULT  | Set by TypeORM                    |
 
 ### `vehicle_types`
 
@@ -279,8 +281,6 @@ type Make {
   makeId: Int!
   makeName: String!
   vehicleTypes: [VehicleType!]!
-  createdAt: DateTime!
-  updatedAt: DateTime!
 }
 
 type Query {
@@ -300,6 +300,8 @@ http://localhost:3000/graphql
 ```
 
 Open it in your browser, paste any example below, and hit the play button. Introspection is disabled outside development.
+
+![GraphQL Playground](assets/gql-playground.png)
 
 ### Example Queries
 
@@ -321,8 +323,6 @@ query GetMake {
   make(id: 440) {
     makeId
     makeName
-    createdAt
-    updatedAt
   }
 }
 ```
@@ -356,7 +356,6 @@ query MakesWithTypes {
   }
 }
 ```
-
 ### Dataloader & N+1 Problem
 
 GraphQL resolvers can easily cause an **N+1 query problem**. With a naive resolver, fetching `makes` then resolving `vehicleTypes` for each one triggers one DB query per make — if the list returns 25 makes, that's **1 + 25** queries.

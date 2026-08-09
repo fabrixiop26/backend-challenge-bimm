@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -13,6 +13,7 @@ import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { join } from 'node:path';
 import { DataloaderModule } from '@strv/nestjs-dataloader';
 import { LoggingPlugin } from './shared/graphql-logger.plugin';
+import { HttpLoggerMiddleware } from './shared/http-logger.middleware';
 
 @Module({
   imports: [
@@ -65,4 +66,8 @@ import { LoggingPlugin } from './shared/graphql-logger.plugin';
   controllers: [AppController],
   providers: [AppService, LoggingPlugin],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(HttpLoggerMiddleware).forRoutes('*');
+  }
+}

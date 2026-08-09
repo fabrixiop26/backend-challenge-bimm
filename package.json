@@ -11,7 +11,7 @@
     "start": "nest start",
     "start:dev": "NODE_ENV=development nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/src/main",
+    "start:prod": "NODE_ENV=production node dist/src/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
     "test:watch": "jest --watch",
@@ -19,13 +19,13 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "test:all": "npm run test && npm run test:e2e",
-    "build:migrations": "tsc -p tsconfig.json",
-    "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
-    "migrations:generate": "npm run typeorm migration:generate -- -d db/datasource.ts db/migrations/$npm_config_name",
-    "migrations:create": "npm run typeorm migration:create -- db/migrations/$npm_config_name",
-    "migrations:run": "npm run typeorm migration:run -- -d db/datasource.ts",
-    "migrations:revert": "npm run typeorm migration:revert -- -d db/datasource.ts",
-    "migrations:show": "npm run typeorm migration:show -- -d db/datasource.ts"
+    "build:migrations": "tsc -p db/tsconfig.app.json",
+    "typeorm": "node ./node_modules/typeorm/cli.js -d dist/db/datasource.js",
+    "migrations:generate": "npm run build:migrations && npm run typeorm -- migration:generate db/migrations/$npm_config_name",
+    "migrations:create": "npm run typeorm -- migration:create db/migrations/$npm_config_name",
+    "migrations:run": "npm run typeorm migration:run",
+    "migrations:revert": "npm run typeorm migration:revert",
+    "migrations:show": "npm run typeorm migration:show"
   },
   "dependencies": {
     "@apollo/server": "^5.5.1",
@@ -96,7 +96,8 @@
     ],
     "moduleNameMapper": {
       "^@/test/(.*)$": "<rootDir>/../test/$1",
-      "^@/(.*)$": "<rootDir>/$1"
+      "^@/(.*)$": "<rootDir>/$1",
+      "^db/(.*)$": "<rootDir>/../db/$1"
     },
     "collectCoverageFrom": [
       "**/*.(t|j)s"

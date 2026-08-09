@@ -1,13 +1,5 @@
 import { Expose, Type } from 'class-transformer';
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-  ManyToMany,
-  JoinTable,
-  CreateDateColumn,
-  UpdateDateColumn,
-} from 'typeorm';
+import { Entity, PrimaryColumn, Column, ManyToMany, JoinTable } from 'typeorm';
 import { VehicleTypeEntity } from './vehicle-type.entity';
 
 @Entity('makes')
@@ -31,11 +23,5 @@ export class MakeEntity {
   })
   @Expose()
   @Type(() => VehicleTypeEntity)
-  vehicleTypes!: VehicleTypeEntity[];
-
-  @CreateDateColumn({ name: 'created_at' })
-  createdAt!: Date;
-
-  @UpdateDateColumn({ name: 'updated_at' })
-  updatedAt!: Date;
+  vehicleTypes?: VehicleTypeEntity[];
 }

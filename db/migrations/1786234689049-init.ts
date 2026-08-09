@@ -1,10 +1,10 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-export class Init1786218633787 implements MigrationInterface {
-    name = 'Init1786218633787'
+export class Init1786234689049 implements MigrationInterface {
+    name = 'Init1786234689049'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`CREATE TABLE "makes" ("id" integer PRIMARY KEY NOT NULL, "name" varchar NOT NULL, "created_at" datetime NOT NULL DEFAULT (datetime('now')), "updated_at" datetime NOT NULL DEFAULT (datetime('now')))`);
+        await queryRunner.query(`CREATE TABLE "makes" ("id" integer PRIMARY KEY NOT NULL, "name" varchar NOT NULL)`);
         await queryRunner.query(`CREATE TABLE "vehicle_types" ("id" integer PRIMARY KEY NOT NULL, "name" varchar NOT NULL)`);
         await queryRunner.query(`CREATE TABLE "make_vehicle_types" ("make_id" integer NOT NULL, "vehicle_type_id" integer NOT NULL, PRIMARY KEY ("make_id", "vehicle_type_id"))`);
         await queryRunner.query(`CREATE INDEX "IDX_064c99d33fb15f9542d7a849a7" ON "make_vehicle_types" ("make_id") `);

@@ -57,8 +57,6 @@ describe('MakeResolver', () => {
     const result = await resolver.vehicleTypes(
       {
         ...make,
-        createdAt: new Date(),
-        updatedAt: new Date(),
         vehicleTypes: [],
       },
       // @ts-expect-error Just for testing

@@ -15,5 +15,5 @@ export class VehicleTypeEntity {
   @ManyToMany(() => MakeEntity, (make) => make.vehicleTypes, {
     onDelete: 'CASCADE',
   })
-  makes!: MakeEntity[];
+  makes?: MakeEntity[];
 }

@@ -1,35 +1,48 @@
-# syntax=docker/dockerfile:1
+FROM node:24-alpine AS base
 
-FROM node:24-bookworm-slim AS base
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
+# Corepack is built into Node, cleaner than npm i -g pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# ---------------------------------------------------
+# Stage 1: Build dependencies & production modules
+# ---------------------------------------------------
+FROM base AS dependencies
+
 WORKDIR /app
-
-FROM base AS deps
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3 \
-    make \
-    g++ \
-    && rm -rf /var/lib/apt/lists/*
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
+
+# Install all dependencies (dev + prod)
 RUN pnpm install --frozen-lockfile
 
+# ---------------------------------------------------
+# Stage 2: Build the app
+# ---------------------------------------------------
 FROM base AS build
-COPY --from=deps /app/node_modules ./node_modules
+
+WORKDIR /app
 COPY . .
+COPY --from=dependencies /app/node_modules ./node_modules
+
 RUN pnpm build
 
-FROM base AS runtime
-ENV NODE_ENV=production
+FROM base AS prod-dependencies
+
 WORKDIR /app
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/db ./db
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches ./patches
+
+# Install strictly production dependencies cleanly from lockfile
+RUN pnpm install --frozen-lockfile --prod
+FROM base AS deploy
+
+WORKDIR /app
+
+# Copy production node_modules from the clean prod-dependencies stage
+COPY --from=prod-dependencies /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./package.json
-COPY --from=build /app/tsconfig.json ./tsconfig.json
+COPY --from=build /app/dist/ ./dist/
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "pnpm migrations:run && node dist/src/main"]
+CMD ["sh", "-c", "npm run migrations:run && npm run start:prod"]

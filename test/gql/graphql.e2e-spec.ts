@@ -71,7 +71,6 @@ export const createMockMakeRepository = (): jest.Mocked<IMakeRepository> => ({
   saveAll: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
-  count: jest.fn(),
 });
 
 export const createMockVehicleRepository =
@@ -80,7 +79,6 @@ export const createMockVehicleRepository =
     findAll: jest.fn(),
     findById: jest.fn(),
     findForMake: jest.fn(),
-    count: jest.fn(),
   });
 
 describe('GraphQL API (dataloader batching)', () => {

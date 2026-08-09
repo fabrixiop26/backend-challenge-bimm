@@ -24,9 +24,16 @@ export class VehicleTypeRepository implements IVehicleTypeRepository {
     await this.repository.upsert(types, ['typeId']);
     await this.makeRepository
       .createQueryBuilder()
-      .relation(MakeEntity, 'vehicleTypes')
-      .of(makeId)
-      .add(types.map((type) => type.typeId));
+      .insert()
+      .into('make_vehicle_types')
+      .values(
+        types.map((type) => ({
+          make_id: makeId,
+          vehicle_type_id: type.typeId,
+        })),
+      )
+      .orIgnore()
+      .execute();
   }
   async findAll(options?: FindAllOptions): Promise<VehicleType[]> {
     return this.repository.find({
@@ -52,7 +59,7 @@ export class VehicleTypeRepository implements IVehicleTypeRepository {
       .getMany();
 
     return makes.flatMap((make) =>
-      make.vehicleTypes.map((vehicleType) => ({
+      (make.vehicleTypes || []).map((vehicleType) => ({
         makeId: make.makeId,
         ...vehicleType,
       })),

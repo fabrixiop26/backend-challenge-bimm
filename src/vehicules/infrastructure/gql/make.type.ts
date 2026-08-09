@@ -11,10 +11,4 @@ export class MakeGql {
 
   @Field(() => [VehicleTypeGql], { defaultValue: [] })
   vehicleTypes!: VehicleTypeGql[];
-
-  @Field()
-  createdAt!: Date;
-
-  @Field()
-  updatedAt!: Date;
 }
