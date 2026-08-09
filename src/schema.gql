@@ -2,18 +2,37 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+"""Vehicle make as published by the NHTSA vPIC API"""
 type Make {
+  """NHTSA Make_ID"""
   makeId: Int!
+
+  """NHTSA Make_Name"""
   makeName: String!
+
+  """Vehicle types available for this make"""
   vehicleTypes: [VehicleType!]!
 }
 
 type Query {
+  """Single make by id"""
   make(id: Int!): Make
-  makes(limit: Int = 25, offset: Int = 0): [Make!]!
+
+  """Paginated list of makes"""
+  makes(
+    """Max results to return (1–100)"""
+    limit: Int = 25
+
+    """Number of results to skip"""
+    offset: Int = 0
+  ): [Make!]!
 }
 
+"""Vehicle type as published by the NHTSA vPIC API"""
 type VehicleType {
+  """NHTSA VehicleTypeId"""
   typeId: Int!
+
+  """NHTSA VehicleTypeName"""
   typeName: String!
 }

@@ -267,7 +267,7 @@ Entities live in `src/vehicules/infrastructure/persistence/typeorm/`.
 
 ## GraphQL API
 
-Single endpoint: **`/graphql`** (Apollo). The schema is auto-generated (`src/schema.gql`) by `@nestjs/graphql` from the resolvers and object types.
+Single endpoint: **`/graphql`** (Apollo). The schema is auto-generated (`src/schema.gql`) by `@nestjs/graphql` from the resolvers and object types. Types, fields, queries, and pagination args carry `description`s in the decorators, so the schema and GraphiQL's docs panel are self-documenting.
 
 ### Schema (Last revision)
 

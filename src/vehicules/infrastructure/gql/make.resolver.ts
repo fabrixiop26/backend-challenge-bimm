@@ -25,11 +25,16 @@ export class MakeResolver {
   constructor(
     @Inject(MAKE_REPOSITORY) private readonly repository: IMakeRepository,
   ) {}
-  @Query(() => [MakeGql])
+  @Query(() => [MakeGql], {
+    description: 'Paginated list of makes',
+  })
   makes(@Args() args: PaginationArgs) {
     return this.repository.findAll(args);
   }
-  @Query(() => MakeGql, { nullable: true })
+  @Query(() => MakeGql, {
+    nullable: true,
+    description: 'Single make by id',
+  })
   make(@Args('id', { type: () => Int }) id: number) {
     return this.repository.findById(id);
   }
