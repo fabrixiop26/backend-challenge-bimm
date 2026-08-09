@@ -30,9 +30,6 @@ class EnvironmentVariables {
   @IsNotEmpty()
   @IsNumber()
   REDIS_PORT!: number;
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 0 })
-  RECORDS_TO_PROCESS!: number;
 }
 
 export function validate(config: Record<string, unknown>) {

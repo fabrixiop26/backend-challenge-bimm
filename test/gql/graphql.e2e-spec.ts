@@ -71,11 +71,11 @@ export const createMockMakeRepository = (): jest.Mocked<IMakeRepository> => ({
   saveAll: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  saveVehicleTypes: jest.fn(),
 });
 
 export const createMockVehicleRepository =
   (): jest.Mocked<IVehicleTypeRepository> => ({
-    saveForMake: jest.fn(),
     findAll: jest.fn(),
     findById: jest.fn(),
     findForMake: jest.fn(),

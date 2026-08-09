@@ -31,15 +31,34 @@ describe('VehicleIngestionController', () => {
     await app.close();
   });
 
-  it('starts ingestion and responds 202 with queued status', async () => {
-    ingestionService.start.mockResolvedValue(undefined);
+  it('starts ingestion with the default limit and responds 202 with the job id', async () => {
+    ingestionService.start.mockResolvedValue({ id: 123 });
 
     const response = await request(app.getHttpServer())
       .post('/internal/vehicles/ingestion')
       .expect(202);
 
     expect(ingestionService.start).toHaveBeenCalledTimes(1);
-    expect(response.body).toEqual({ status: 'queued' });
+    expect(ingestionService.start).toHaveBeenCalledWith(10);
+    expect(response.body).toEqual({ jobId: 123, status: 'queued' });
+  });
+
+  it('passes a custom limit through the query param', async () => {
+    ingestionService.start.mockResolvedValue({ id: 123 });
+
+    await request(app.getHttpServer())
+      .post('/internal/vehicles/ingestion?limit=5')
+      .expect(202);
+
+    expect(ingestionService.start).toHaveBeenCalledWith(5);
+  });
+
+  it('rejects a non-numeric limit with 400', async () => {
+    await request(app.getHttpServer())
+      .post('/internal/vehicles/ingestion?limit=abc')
+      .expect(400);
+
+    expect(ingestionService.start).not.toHaveBeenCalled();
   });
 
   it('propagates ingestion failures', async () => {

@@ -3,14 +3,14 @@ import { Job } from 'bullmq';
 import { Logger } from '@nestjs/common';
 import { MakeFactory, RawVehicleTypeFactory } from '@/test/helpers/factories';
 import { Make } from '@/vehicules/domain/entities/make';
-import { VEHICLE_TYPE_REPOSITORY } from '@/vehicules/domain/ports/vehicle-type-repository.port';
+import { MAKE_REPOSITORY } from '@/vehicules/domain/ports/make-repository.port';
 import { VEHICLE_DATA_SOURCE } from '@/vehicules/domain/ports/vehicle-data-source.port';
 import { IngestVehicleDataProcessor } from './ingest-vehicle-data.processor';
 
 describe('IngestVehicleDataProcessor', () => {
   let processor: IngestVehicleDataProcessor;
   let dataSource: { fetchVehicleTypesForMake: jest.Mock };
-  let repository: { saveForMake: jest.Mock };
+  let repository: { saveVehicleTypes: jest.Mock };
 
   beforeAll(() => {
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
@@ -19,13 +19,13 @@ describe('IngestVehicleDataProcessor', () => {
 
   beforeEach(async () => {
     dataSource = { fetchVehicleTypesForMake: jest.fn() };
-    repository = { saveForMake: jest.fn() };
+    repository = { saveVehicleTypes: jest.fn() };
 
     const moduleRef = await Test.createTestingModule({
       providers: [
         IngestVehicleDataProcessor,
         { provide: VEHICLE_DATA_SOURCE, useValue: dataSource },
-        { provide: VEHICLE_TYPE_REPOSITORY, useValue: repository },
+        { provide: MAKE_REPOSITORY, useValue: repository },
       ],
     }).compile();
 
@@ -44,8 +44,8 @@ describe('IngestVehicleDataProcessor', () => {
     expect(dataSource.fetchVehicleTypesForMake).toHaveBeenCalledWith(
       make.makeId,
     );
-    expect(repository.saveForMake).toHaveBeenCalledTimes(1);
-    expect(repository.saveForMake).toHaveBeenCalledWith(make.makeId, [
+    expect(repository.saveVehicleTypes).toHaveBeenCalledTimes(1);
+    expect(repository.saveVehicleTypes).toHaveBeenCalledWith(make.makeId, [
       {
         typeId: rawTypes[0].VehicleTypeId,
         typeName: rawTypes[0].VehicleTypeName,
@@ -60,6 +60,6 @@ describe('IngestVehicleDataProcessor', () => {
     await expect(
       processor.process({ data: make } as Job<Make>),
     ).rejects.toThrow('timeout');
-    expect(repository.saveForMake).not.toHaveBeenCalled();
+    expect(repository.saveVehicleTypes).not.toHaveBeenCalled();
   });
 });

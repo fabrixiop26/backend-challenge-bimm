@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { VehicleTypeFactory } from '@/test/helpers/factories';
 import { VEHICLE_TYPE_REPOSITORY } from '@/vehicules/domain/ports/vehicle-type-repository.port';
 import { MakeVehicleTypeLoaderFactory } from './make-vehicle-type.loader';
 
@@ -21,9 +22,9 @@ describe('MakeVehicleTypeLoaderFactory', () => {
 
   it('loads vehicle types grouped by make id', async () => {
     vehicleTypeRepository.findForMake.mockResolvedValue([
-      { typeId: 1, typeName: 'Car', makeId: 10 },
-      { typeId: 2, typeName: 'Truck', makeId: 10 },
-      { typeId: 3, typeName: 'Van', makeId: 20 },
+      VehicleTypeFactory.buildForMake(10, { typeId: 1, typeName: 'Car' }),
+      VehicleTypeFactory.buildForMake(10, { typeId: 2, typeName: 'Truck' }),
+      VehicleTypeFactory.buildForMake(20, { typeId: 3, typeName: 'Van' }),
     ]);
 
     const result = await loaderFactory.load([10, 20]);
@@ -33,13 +34,15 @@ describe('MakeVehicleTypeLoaderFactory', () => {
       {
         id: 10,
         values: [
-          { typeId: 1, typeName: 'Car', makeId: 10 },
-          { typeId: 2, typeName: 'Truck', makeId: 10 },
+          VehicleTypeFactory.buildForMake(10, { typeId: 1, typeName: 'Car' }),
+          VehicleTypeFactory.buildForMake(10, { typeId: 2, typeName: 'Truck' }),
         ],
       },
       {
         id: 20,
-        values: [{ typeId: 3, typeName: 'Van', makeId: 20 }],
+        values: [
+          VehicleTypeFactory.buildForMake(20, { typeId: 3, typeName: 'Van' }),
+        ],
       },
     ]);
   });

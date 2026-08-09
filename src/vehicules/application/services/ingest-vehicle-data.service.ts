@@ -15,8 +15,8 @@ import {
   TransformationError,
 } from '@/vehicules/domain/errors';
 import { XMLMake } from '@/vehicules/infrastructure/transform/xml';
-import { VEHICLES_QUEUE_NAME } from '@/vehicules/constants/queues';
-import { ConfigService } from '@nestjs/config';
+import { INGESTION_QUEUE_NAME } from '@/vehicules/constants/queues';
+import { shuffle } from '@/shared/utils';
 
 @Injectable()
 export class IngestVehicleDataService {
@@ -25,22 +25,19 @@ export class IngestVehicleDataService {
   constructor(
     @Inject(VEHICLE_DATA_SOURCE)
     private readonly vehicleDataSource: IVehicleDataSource,
-    @Inject(MAKE_REPOSITORY) private readonly repository: IMakeRepository,
-    @InjectQueue(VEHICLES_QUEUE_NAME) private readonly queue: Queue,
-    private readonly configService: ConfigService,
+    @Inject(MAKE_REPOSITORY) private readonly makeRepository: IMakeRepository,
+    @InjectQueue(INGESTION_QUEUE_NAME) private readonly queue: Queue,
   ) {}
-  async start() {
+  async start(limit: number) {
     this.logger.log('Starting vehicle data ingestion');
-
-    const limit = this.configService.getOrThrow<number>(
-      'ingestion.recordsToProcess',
-    );
-
+    // I wanted to use .stream but the sqlite driver does not support it, so we
+    // have to load all records in memory
     const makes = await this.vehicleDataSource.fetchAllMakes();
-
+    const randomMakes = shuffle(makes);
     let domainEntities: XMLMake[];
     try {
-      const recordsToProcess = limit === 0 ? makes : makes.splice(0, limit);
+      const recordsToProcess =
+        limit === 0 ? randomMakes : randomMakes.splice(0, limit);
       domainEntities = plainToInstance(XMLMake, recordsToProcess, {
         excludeExtraneousValues: true,
       });
@@ -54,7 +51,7 @@ export class IngestVehicleDataService {
     }
 
     try {
-      await this.repository.saveAll(domainEntities);
+      await this.makeRepository.saveAll(domainEntities);
     } catch (error: unknown) {
       const err = new PersistenceError('Failed to persist makes', {
         cause: error,
@@ -64,36 +61,16 @@ export class IngestVehicleDataService {
       throw err;
     }
 
-    const jobs: Parameters<typeof this.queue.addBulk>[0] = domainEntities.map(
-      (make) => ({
-        data: make,
-        name: 'process-item',
-        opts: {
-          attempts: 3,
-          backoff: { type: 'exponential', delay: 3000 },
-          // I don't want duplicate jobs and would like to re run this as well
-          jobId: `vehicles-for-make-${make.makeId}`,
-          removeOnComplete: true,
-          removeOnFail: true,
-        },
-      }),
+    const job = await this.queue.add(
+      'ingestion',
+      {},
+      {
+        attempts: 1,
+        jobId: 'vehicles-ingestion',
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
     );
-
-    try {
-      await this.queue.addBulk(jobs);
-    } catch (error: unknown) {
-      this.logger.error(
-        {
-          message: 'Failed to enqueue vehicle data jobs',
-          jobCount: jobs.length,
-          error,
-        },
-        undefined,
-        IngestVehicleDataService.name,
-      );
-      throw error;
-    }
-
-    this.logger.log(`Vehicle data ingestion finished`);
+    return job;
   }
 }

@@ -1,4 +1,12 @@
-import { Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Controller,
+  DefaultValuePipe,
+  HttpCode,
+  HttpStatus,
+  ParseIntPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { IngestVehicleDataService } from '@/vehicules/application/services/ingest-vehicle-data.service';
 
 @Controller('internal/vehicles')
@@ -7,10 +15,18 @@ export class VehicleIngestionController {
 
   @Post('ingestion')
   @HttpCode(HttpStatus.ACCEPTED)
-  async triggerIngestion() {
-    await this.ingestionService.start();
+  async triggerIngestion(
+    @Query(
+      'limit',
+      new DefaultValuePipe(10),
+      new ParseIntPipe({ errorHttpStatusCode: HttpStatus.BAD_REQUEST }),
+    )
+    limit: number,
+  ) {
+    const job = await this.ingestionService.start(limit);
 
     return {
+      jobId: job.id,
       status: 'queued',
     };
   }

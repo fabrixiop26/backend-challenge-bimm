@@ -16,7 +16,6 @@ describe('env.validation', () => {
 
     expect(result.APP_PORT).toBe(3000);
     expect(result.LOG_LEVEL).toBe('info');
-    expect(result.RECORDS_TO_PROCESS).toBeUndefined();
   });
 
   it('throws when a required variable is missing', () => {

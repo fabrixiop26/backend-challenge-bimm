@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import { DataloaderModule } from '@strv/nestjs-dataloader';
 import { LoggingPlugin } from './shared/graphql-logger.plugin';
 import { HttpLoggerMiddleware } from './shared/http-logger.middleware';
-import { Logger } from 'winston';
+import { BullBoardModule } from '@bull-board/nestjs';
+import { ExpressAdapter } from '@bull-board/express';
 
 @Module({
   imports: [
@@ -44,6 +45,10 @@ import { Logger } from 'winston';
       },
       inject: [ConfigService],
     }),
+    BullBoardModule.forRoot({
+      route: '/queues',
+      adapter: ExpressAdapter, // Or FastifyAdapter from `@bull-board/fastify`
+    }),
     GraphQLModule.forRootAsync({
       driver: ApolloDriver,
       imports: [ConfigModule],
@@ -56,7 +61,6 @@ import { Logger } from 'winston';
           introspection: true,
           graphiql: true,
           autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
-          logger: new Logger(),
         };
       },
       inject: [ConfigService],

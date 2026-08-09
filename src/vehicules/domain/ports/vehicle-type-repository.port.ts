@@ -8,7 +8,6 @@ export interface FindAllOptions {
 }
 
 export interface IVehicleTypeRepository {
-  saveForMake(makeId: number, types: VehicleType[]): Promise<void>;
   findAll(options?: FindAllOptions): Promise<VehicleType[]>;
   findById(id: number): Promise<VehicleType | null>;
   findForMake(makeIdOrIds: number | number[]): Promise<VehicleTypeWithMakeId[]>;

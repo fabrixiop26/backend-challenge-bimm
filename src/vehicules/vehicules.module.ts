@@ -12,11 +12,14 @@ import { IngestVehicleDataService } from './application/services/ingest-vehicle-
 import { VEHICLE_TYPE_REPOSITORY } from './domain/ports/vehicle-type-repository.port';
 import { VehicleTypeRepository } from './infrastructure/persistence/typeorm/vehicle-type.repository';
 import { IngestVehicleDataProcessor } from './application/services/ingest-vehicle-data.processor';
-import { VEHICLES_QUEUE_NAME } from './constants/queues';
+import { INGESTION_QUEUE_NAME, VEHICLES_QUEUE_NAME } from './constants/queues';
 import { MakeVehicleTypeLoaderFactory } from './infrastructure/gql/make-vehicle-type.loader';
 import { MakeResolver } from './infrastructure/gql/make.resolver';
 import { VehicleIngestionController } from './infrastructure/http/vehicle-ingestion.controller';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { IngestVehicleJobProducer } from './application/services/ingest-vehicle-data.producer';
+import { BullBoardModule } from '@bull-board/nestjs';
+import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 
 @Module({
   imports: [
@@ -31,7 +34,17 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
       inject: [ConfigService],
     }),
     TypeOrmModule.forFeature([MakeEntity, VehicleTypeEntity]),
-    BullModule.registerQueue({ name: VEHICLES_QUEUE_NAME }),
+    BullModule.registerQueue(
+      { name: VEHICLES_QUEUE_NAME },
+      { name: INGESTION_QUEUE_NAME },
+    ),
+    BullBoardModule.forFeature(
+      {
+        name: VEHICLES_QUEUE_NAME,
+        adapter: BullMQAdapter,
+      },
+      { name: INGESTION_QUEUE_NAME, adapter: BullMQAdapter },
+    ),
   ],
   controllers: [VehicleIngestionController],
   providers: [
@@ -40,6 +53,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
     { provide: MAKE_REPOSITORY, useClass: MakeRepository },
     IngestVehicleDataService,
     IngestVehicleDataProcessor,
+    IngestVehicleJobProducer,
     MakeVehicleTypeLoaderFactory,
     MakeResolver,
   ],

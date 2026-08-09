@@ -1,4 +1,8 @@
-import { MakeFactory, VehicleTypeFactory } from '@/test/helpers/factories';
+import {
+  MakeEntityFactory,
+  MakeFactory,
+  VehicleTypeFactory,
+} from '@/test/helpers/factories';
 import { MakeEntity } from '@/vehicules/infrastructure/persistence/typeorm/make.entity';
 import { toDomain, toEntity } from './typeorm';
 
@@ -22,11 +26,11 @@ describe('TypeORM', () => {
         VehicleTypeFactory.build(),
         VehicleTypeFactory.build(),
       ];
-      const entity = {
+      const entity = MakeEntityFactory.build({
         makeId,
         makeName: 'BMW',
         vehicleTypes,
-      } as unknown as MakeEntity;
+      });
 
       expect(toDomain(entity)).toEqual({
         makeId,
@@ -36,10 +40,7 @@ describe('TypeORM', () => {
     });
 
     it('returns an empty vehicle types array when not present', () => {
-      const entity = {
-        makeId: 1,
-        makeName: 'AUDI',
-      } as unknown as MakeEntity;
+      const entity = MakeEntityFactory.build({ makeId: 1, makeName: 'AUDI' });
 
       expect(toDomain(entity).vehicleTypes).toEqual([]);
     });

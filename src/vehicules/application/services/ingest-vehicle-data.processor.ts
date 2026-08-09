@@ -6,15 +6,15 @@ import {
   RawVehicleType,
   VEHICLE_DATA_SOURCE,
 } from '@/vehicules/domain/ports/vehicle-data-source.port';
-import {
-  VEHICLE_TYPE_REPOSITORY,
-  type IVehicleTypeRepository,
-} from '@/vehicules/domain/ports/vehicle-type-repository.port';
 import { XMLVehicleType } from '@/vehicules/infrastructure/transform/xml';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { plainToInstance } from 'class-transformer';
+import {
+  MAKE_REPOSITORY,
+  type IMakeRepository,
+} from '@/vehicules/domain/ports/make-repository.port';
 
 // Couldn't find any docs about rate limits or errors so let's be conservative here
 @Processor(VEHICLES_QUEUE_NAME, {
@@ -27,8 +27,8 @@ export class IngestVehicleDataProcessor extends WorkerHost {
   constructor(
     @Inject(VEHICLE_DATA_SOURCE)
     private readonly vehicleDataSource: IVehicleDataSource,
-    @Inject(VEHICLE_TYPE_REPOSITORY)
-    private readonly vehicleTypeRepository: IVehicleTypeRepository,
+    @Inject(MAKE_REPOSITORY)
+    private readonly makeRepository: IMakeRepository,
   ) {
     super();
   }
@@ -39,7 +39,7 @@ export class IngestVehicleDataProcessor extends WorkerHost {
       const vehicleTypes =
         await this.vehicleDataSource.fetchVehicleTypesForMake(makeId);
       const entities = this.transformVehicleTypes(vehicleTypes, makeId);
-      await this.vehicleTypeRepository.saveForMake(makeId, entities);
+      await this.makeRepository.saveVehicleTypes(makeId, entities);
       this.logger.log(
         `Ingested ${entities.length} vehicle types for make ${makeId}`,
       );

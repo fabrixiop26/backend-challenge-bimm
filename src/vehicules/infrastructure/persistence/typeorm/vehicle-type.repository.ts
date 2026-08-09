@@ -20,21 +20,6 @@ export class VehicleTypeRepository implements IVehicleTypeRepository {
     @InjectRepository(MakeEntity)
     private readonly makeRepository: Repository<MakeEntity>,
   ) {}
-  async saveForMake(makeId: number, types: VehicleType[]): Promise<void> {
-    await this.repository.upsert(types, ['typeId']);
-    await this.makeRepository
-      .createQueryBuilder()
-      .insert()
-      .into('make_vehicle_types')
-      .values(
-        types.map((type) => ({
-          make_id: makeId,
-          vehicle_type_id: type.typeId,
-        })),
-      )
-      .orIgnore()
-      .execute();
-  }
   async findAll(options?: FindAllOptions): Promise<VehicleType[]> {
     return this.repository.find({
       take: options?.limit,
@@ -64,8 +49,5 @@ export class VehicleTypeRepository implements IVehicleTypeRepository {
         ...vehicleType,
       })),
     );
-  }
-  count(): Promise<number> {
-    return this.repository.count();
   }
 }

@@ -20,7 +20,7 @@ type Query {
 
   """Paginated list of makes"""
   makes(
-    """Max results to return (1–100)"""
+    """Max results to return (1-100)"""
     limit: Int = 25
 
     """Number of results to skip"""

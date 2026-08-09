@@ -30,6 +30,9 @@
   "dependencies": {
     "@apollo/server": "^5.5.1",
     "@as-integrations/express5": "^1.1.2",
+    "@bull-board/api": "^8.6.0",
+    "@bull-board/express": "^8.6.0",
+    "@bull-board/nestjs": "^8.6.0",
     "@nestjs/apollo": "^13.4.2",
     "@nestjs/axios": "^4.0.1",
     "@nestjs/bullmq": "^11.0.4",

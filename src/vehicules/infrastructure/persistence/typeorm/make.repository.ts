@@ -6,6 +6,7 @@ import { Injectable } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { MakeEntity } from './make.entity';
 import { InjectRepository } from '@nestjs/typeorm';
+import { VehicleType } from '@/vehicules/domain/entities/vehicle-type';
 
 @Injectable()
 export class MakeRepository implements IMakeRepository {
@@ -13,6 +14,11 @@ export class MakeRepository implements IMakeRepository {
     @InjectRepository(MakeEntity)
     private readonly repository: Repository<MakeEntity>,
   ) {}
+  async saveVehicleTypes(makeId: number, types: VehicleType[]): Promise<void> {
+    const make = await this.repository.findOneByOrFail({ makeId });
+    make.vehicleTypes = types;
+    await this.repository.save(make);
+  }
   async saveAll(makes: MakeEntity[]): Promise<void> {
     await this.repository.save(makes);
   }
@@ -25,8 +31,5 @@ export class MakeRepository implements IMakeRepository {
   }
   async findById(makeId: number): Promise<MakeEntity | null> {
     return this.repository.findOneBy({ makeId });
-  }
-  count(): Promise<number> {
-    return this.repository.count();
   }
 }
