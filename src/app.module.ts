@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { DataloaderModule } from '@strv/nestjs-dataloader';
 import { LoggingPlugin } from './shared/graphql-logger.plugin';
 import { HttpLoggerMiddleware } from './shared/http-logger.middleware';
+import { Logger } from 'winston';
 
 @Module({
   imports: [
@@ -48,13 +49,14 @@ import { HttpLoggerMiddleware } from './shared/http-logger.middleware';
       imports: [ConfigModule],
       useFactory: (configService: ConfigService): ApolloDriverConfig => {
         return {
-          introspection:
-            configService.getOrThrow<string>('app.env') === 'development',
           sortSchema: true,
-          debug: configService.getOrThrow<string>('app.env') === 'development',
-          graphiql:
-            configService.getOrThrow<string>('app.env') === 'development',
+          debug: configService.getOrThrow<string>('app.env') !== 'development',
+          // NOTE: This two configs are always enabled to make it easier to test the app.
+          // they must not be really exposed in prod without any protection
+          introspection: true,
+          graphiql: true,
           autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
+          logger: new Logger(),
         };
       },
       inject: [ConfigService],

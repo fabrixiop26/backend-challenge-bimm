@@ -293,13 +293,15 @@ Pagination arguments are clamped to `1 ≤ limit ≤ 100`, `offset ≥ 0`.
 
 ### Playground
 
-In development mode, the interactive **GraphQL Playground (GraphiQL)** is enabled at:
+The interactive **GraphQL Playground (GraphiQL)** is enabled at:
 
 ```
 http://localhost:3000/graphql
 ```
 
-Open it in your browser, paste any example below, and hit the play button. Introspection is disabled outside development.
+Open it in your browser, paste any example below, and hit the play button. Introspection is enabled as well
+
+_Note_: Playground and instrospection are enabled ONLY to make testing this application easier, they must not be enabled freely in production unless there is a safety mechanism in place to restrict access
 
 ![GraphQL Playground](assets/gql-playground.png)
 
@@ -445,7 +447,7 @@ All XML→JSON transformation lives in `src/vehicules/infrastructure/transform/x
 ## Testing
 
 ```bash
-# unit tests (transformation, services, resolvers, repositories)
+# unit tests
 pnpm test
 
 # watch mode
@@ -454,7 +456,7 @@ pnpm test:watch
 # test coverage
 pnpm test:cov
 
-# end-to-end (ingestion → persistence → GraphQL)
+# end-to-end
 pnpm test:e2e
 
 # lint
