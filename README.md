@@ -495,3 +495,6 @@ Dockerfile
 docker-compose.yml
 devenv.nix / devenv.yaml / .envrc   # optional Nix devenv
 ```
+## Addional Notes
+
+This challenge also comes with a frontend part that can be found in the following [codesanbox](https://codesandbox.io/p/devbox/fe-assessment-8kg443). For some reason, sometimes the graphql queries are not intercept by the service worker which causes mutation to return 404. You can find _possible solutions_ in the codesanbox README
